@@ -43,3 +43,27 @@ public class LogitsTests(ModelFixture fixture, ITestOutputHelper output) : IClas
     public void Softmax_AddsUpToOne() =>
         Assert.Equal(1f, Gpt2.Softmax([1f, 2f, 3f, -50f]).Sum(), 0.0001f);
 }
+
+public class SamplerTests
+{
+    [Fact]
+    public void Sample_DoesNotChangeTheCallersLogits()
+    {
+        float[] logits = [1f, 2f, 3f];
+        Sampler.Sample(logits, 0.5f, new Random(1));
+        Assert.Equal([1f, 2f, 3f], logits);
+    }
+
+    [Fact]
+    public void PickWeighted_FollowsTheProbabilities()
+    {
+        var rng = new Random(1);
+        int[] counts = new int[3];
+        for (int i = 0; i < 10_000; i++) counts[Sampler.PickWeighted([0.1f, 0.2f, 0.7f], rng)]++;
+        Assert.InRange(counts[2] / 10_000f, 0.67f, 0.73f);
+    }
+
+    [Fact]
+    public void Choose_AtTemperatureZero_IsArgMax() =>
+        Assert.Equal(1, Sampler.Choose([0.5f, 9f, 9f, 1f], 0, new Random(1)));
+}

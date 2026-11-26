@@ -9,17 +9,39 @@ public static class Sampler
     /// </summary>
     public static int Sample(float[] logits, float temperature, Random rng)
     {
-        if (temperature <= 0) return Array.IndexOf(logits, logits.Max()); // 0 = always pick the top token
+        var scaled = new float[logits.Length];      // a copy: the caller's logits stay untouched
+        for (int i = 0; i < logits.Length; i++)
+            scaled[i] = logits[i] / temperature;    // below 1 sharpens, above 1 flattens
+        float[] probs = Gpt2.Softmax(scaled);       // scores become probabilities
+        return PickWeighted(probs, rng);            // roll a weighted die
+    }
 
-        float[] probs = Gpt2.Softmax(logits.Select(l => l / temperature).ToArray());
-
-        float roll = rng.NextSingle(), running = 0;
+    /// <summary>
+    /// Picture the probabilities laid end to end on a ruler from 0 to 1.
+    /// Throw a dart at the ruler: likely tokens have wide slots, so they get hit more often.
+    /// </summary>
+    public static int PickWeighted(float[] probs, Random rng)
+    {
+        float roll = rng.NextSingle(), running = 0;  // where the dart lands, between 0 and 1
         for (int token = 0; token < probs.Length; token++)
         {
-            running += probs[token];
-            if (roll < running) return token;
+            running += probs[token];                 // walk along the slots...
+            if (roll < running) return token;        // ...until we reach the dart
         }
-        return probs.Length - 1; // rounding left a sliver at the end
+        return probs.Length - 1;                     // rounding can leave a sliver at the end
+    }
+
+    /// <summary>Temperature 0 means "no dice": always take the single most likely token.</summary>
+    public static int Choose(float[] logits, float temperature, Random rng) =>
+        temperature <= 0 ? ArgMax(logits) : Sample(logits, temperature, rng);
+
+    /// <summary>The index of the highest score (the first one, if there's a tie).</summary>
+    public static int ArgMax(float[] scores)
+    {
+        int best = 0;
+        for (int i = 1; i < scores.Length; i++)
+            if (scores[i] > scores[best]) best = i;
+        return best;
     }
 
     /// <summary>The k most likely next tokens with their probabilities: the "guess the next word" slide.</summary>

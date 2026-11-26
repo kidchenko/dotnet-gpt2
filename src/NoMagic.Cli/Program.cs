@@ -28,7 +28,7 @@ int NextToken(List<int> tokens)
 {
     var context = tokens.TakeLast(model.Config.ContextLength).ToArray(); // GPT-2 sees at most 1,024 tokens
     float[] logits = model.Forward(context);
-    return Sampler.Sample(logits, options.Temperature, rng);
+    return Sampler.Choose(logits, options.Temperature, rng);
 }
 
 List<int> tokens = tokenizer.Encode(options.Text);
