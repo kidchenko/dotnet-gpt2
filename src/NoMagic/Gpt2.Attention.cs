@@ -24,9 +24,6 @@ public sealed partial class Gpt2
         for (int j = 0; j <= t; j++)
             scores[j] = Dot(Q[t], K[j]) / scale;
 
-        if (Break.HasFlag(BreakIt.SelfOnly))       // break it: look only at yourself
-            for (int j = 0; j < t; j++) scores[j] = float.NegativeInfinity;
-
         return Softmax(scores);
     }
 
@@ -34,7 +31,7 @@ public sealed partial class Gpt2
     /// Multi-head attention: 12 heads of 64 numbers each look for different things,
     /// then their answers are glued back to 768 and mixed by an output projection.
     /// </summary>
-    private float[][] Attention(float[][] x, BlockWeights block, int layer)
+    private float[][] Attention(float[][] x, BlockWeights block)
     {
         float[][] q = Linear(x, block.Query), k = Linear(x, block.Key), v = Linear(x, block.Value);
         int heads = Config.Heads, size = Config.HeadSize, n = x.Length;
@@ -44,19 +41,10 @@ public sealed partial class Gpt2
         {
             float[][] Q = Slice(q, h * size, size), K = Slice(k, h * size, size), V = Slice(v, h * size, size);
             for (int t = 0; t < n; t++)
-                AttendAt(t, Q, K, V).CopyTo(concat[t], h * size); // head h fills columns h*64 .. h*64+63
-
-            if (AttentionMaps != null) Record(layer, h, Q, K);
+                Attend(t, Q, K, V, block, h).CopyTo(concat[t], h * size); // head h fills columns h*64 .. h*64+63
         }
 
         return Linear(concat, block.AttentionOut);
-    }
-
-    /// <summary>Keeps one head's full attention pattern, for the heatmap and the "it → animal" slide.</summary>
-    private void Record(int layer, int head, float[][] Q, float[][] K)
-    {
-        AttentionMaps![layer] ??= new float[Config.Heads][][];
-        AttentionMaps[layer][head] = Enumerable.Range(0, Q.Length).Select(t => AttentionWeights(t, Q, K)).ToArray();
     }
 
     /// <summary>Columns [start, start + size) of every row: one head's share of the 768 numbers.</summary>

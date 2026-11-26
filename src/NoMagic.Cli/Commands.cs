@@ -44,9 +44,17 @@ static class Commands
     public static void Attention(Gpt2 model, Tokenizer tokenizer, Options o)
     {
         var ids = tokenizer.Encode(o.Text);
-        model.RecordAttention = true;
+
+        // maps[layer][head][query] = how much that query token looked at each token before it
+        var maps = new float[model.Config.Layers][][][];
+        for (int l = 0; l < maps.Length; l++)
+        {
+            maps[l] = new float[model.Config.Heads][][];
+            for (int h = 0; h < maps[l].Length; h++) maps[l][h] = new float[ids.Count][];
+        }
+        model.OnAttention = (layer, head, t, weights) => maps[layer][head][t] = weights;
         model.Forward(ids.ToArray());
-        var maps = model.AttentionMaps!;
+        model.OnAttention = null;
         var words = ids.Select(id => tokenizer.Decode(id).Trim()).ToList();
 
         int query = o.From is null ? ids.Count - 1 : FindWord(words, o.From);

@@ -6,13 +6,6 @@ namespace NoMagic;
 public sealed partial class Gpt2
 {
     public Gpt2Config Config { get; }
-    public BreakIt Break { get; set; } = BreakIt.None;
-
-    /// <summary>When true, Forward keeps every attention pattern in AttentionMaps (for the visualizer).</summary>
-    public bool RecordAttention { get; set; }
-
-    /// <summary>[layer][head][query position][key position] → how much that query looked at that key.</summary>
-    public float[][][][]? AttentionMaps { get; private set; }
 
     private readonly float[][] _wte;        // token embeddings:    [50,257][768]
     private readonly float[][] _wpe;        // position embeddings: [1,024][768]
@@ -25,15 +18,10 @@ public sealed partial class Gpt2
     public float[] Forward(int[] tokens)
     {
         float[][] x = Embed(tokens);
-        AttentionMaps = RecordAttention ? new float[_blocks.Length][][][] : null;
-
-        int layers = Break.HasFlag(BreakIt.FirstBlockOnly) ? 1 : _blocks.Length;
-        for (int layer = 0; layer < layers; layer++)
+        foreach (var block in _blocks)
         {
-            var block = _blocks[layer];
-            x = Add(x, Attention(LayerNorm(x, block.Ln1), block, layer)); // tokens talk to each other
-            if (!Break.HasFlag(BreakIt.NoMlp))
-                x = Add(x, Mlp(LayerNorm(x, block.Ln2), block));          // each token thinks alone
+            x = Add(x, Attention(LayerNorm(x, block.Ln1), block)); // tokens talk to each other
+            x = Add(x, Mlp(LayerNorm(x, block.Ln2), block));       // each token thinks alone
         }
 
         x = LayerNorm(x, _lnF);
@@ -46,10 +34,9 @@ public sealed partial class Gpt2
         var x = new float[tokens.Length][];
         for (int t = 0; t < tokens.Length; t++)
         {
-            x[t] = (float[])_wte[tokens[t]].Clone();       // what: wte[token]
-            if (!Break.HasFlag(BreakIt.NoPositions))
-                for (int i = 0; i < x[t].Length; i++)
-                    x[t][i] += _wpe[t][i];                 // where: + wpe[position]
+            x[t] = new float[Config.EmbeddingSize];
+            for (int i = 0; i < x[t].Length; i++)
+                x[t][i] = _wte[tokens[t]][i] + _wpe[t][i]; // what the token is + where it sits
         }
         return x;
     }

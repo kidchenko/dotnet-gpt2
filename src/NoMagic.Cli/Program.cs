@@ -13,8 +13,7 @@ switch (options.Command)
     case "tokens": Commands.Tokens(tokenizer, options.Text); return;
 }
 
-var model = Gpt2.Load(weights, randomWeights: options.Break.HasFlag(BreakIt.RandomWeights));
-model.Break = options.Break;
+var model = Gpt2.Load(weights, options.Break);
 
 switch (options.Command)
 {

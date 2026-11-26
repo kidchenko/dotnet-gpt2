@@ -7,6 +7,7 @@ public sealed record LinearWeights(float[][] W, float[] Bias);
 public sealed record NormWeights(float[] Gamma, float[] Beta);
 
 public sealed record BlockWeights(
+    int Layer,
     NormWeights Ln1, LinearWeights Query, LinearWeights Key, LinearWeights Value, LinearWeights AttentionOut,
     NormWeights Ln2, LinearWeights MlpUp, LinearWeights MlpDown)
 {
@@ -22,9 +23,10 @@ public sealed partial class Gpt2
         (Config, _wte, _wpe, _blocks, _lnF) = (config, wte, wpe, blocks, lnF);
     }
 
-    public static Gpt2 Load(WeightsFolder weights, bool randomWeights = false) => Load(weights.Model, randomWeights);
+    public static Gpt2 Load(WeightsFolder weights, BreakIt breaks = BreakIt.None) => Load(weights.Model, breaks);
 
-    public static Gpt2 Load(string safetensorsPath, bool randomWeights = false)
+    /// <param name="breaks">"Break it" switches, applied to the weights as they load (see Gpt2.BreakIt.cs).</param>
+    public static Gpt2 Load(string safetensorsPath, BreakIt breaks = BreakIt.None)
     {
         var file = SafeTensors.Open(safetensorsPath);
         var config = Gpt2Config.Small;
@@ -35,13 +37,13 @@ public sealed partial class Gpt2
         {
             string p = $"h.{i}.";
             var (q, k, v) = SplitQkv(file, p + "attn.c_attn", config.EmbeddingSize);
-            blocks[i] = new BlockWeights(
+            blocks[i] = new BlockWeights(i,
                 Norm(file, p + "ln_1"), q, k, v, Conv1D(file, p + "attn.c_proj"),
                 Norm(file, p + "ln_2"), Conv1D(file, p + "mlp.c_fc"), Conv1D(file, p + "mlp.c_proj"));
         }
 
         var model = new Gpt2(config, file.ReadMatrix("wte.weight"), file.ReadMatrix("wpe.weight"), blocks, Norm(file, "ln_f"));
-        if (randomWeights) model.Randomize(seed: 42);
+        model.ApplyBreaks(breaks);
         return model;
     }
 
@@ -73,24 +75,5 @@ public sealed partial class Gpt2
             for (int c = 0; c < m[0].Length; c++)
                 result[c][r] = m[r][c];
         return result;
-    }
-
-    /// <summary>Break it: replace every learned number with noise of a similar size. Same code, no knowledge.</summary>
-    private void Randomize(int seed)
-    {
-        var rng = new Random(seed);
-        void Fill(float[] a) { for (int i = 0; i < a.Length; i++) a[i] = (float)(rng.NextDouble() * 2 - 1) * 0.04f; }
-        void FillAll(float[][] m) { foreach (var row in m) Fill(row); }
-
-        FillAll(_wte);
-        FillAll(_wpe);
-        foreach (var b in _blocks)
-            foreach (var layer in new[] { b.Query, b.Key, b.Value, b.AttentionOut, b.MlpUp, b.MlpDown })
-            {
-                FillAll(layer.W);
-                Fill(layer.Bias);
-            }
-        // LayerNorm gamma/beta stay at their trained values so the numbers don't blow up;
-        // the model still knows nothing about language.
     }
 }
