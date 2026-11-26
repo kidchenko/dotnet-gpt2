@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NoMagic.Cli/NoMagic.Cli.csproj" />
+    <Project Path="src/NoMagic/NoMagic.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NoMagic.Tests/NoMagic.Tests.csproj" />
+  </Folder>
+</Solution>

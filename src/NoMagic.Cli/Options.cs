@@ -1,0 +1,64 @@
+using NoMagic;
+
+/// <summary>
+/// Usage:
+///   nomagic "The meaning of life is" [--temperature 0.8] [--tokens 40] [--seed 1] [--break no-positions]
+///   nomagic tokens "Hello, how are you?"
+///   nomagic topk "The cat sat on the" [--k 3]
+///   nomagic attention "The animal didn't cross the street because it was too tired." --from it --to animal
+///   nomagic attention "..." --from it --layer 5 --head 1
+///   nomagic info
+/// </summary>
+sealed class Options
+{
+    private static readonly string[] Commands = ["generate", "tokens", "topk", "attention", "info"];
+
+    public string Command { get; private set; } = "generate";
+    public string Text { get; private set; } = "The cat sat";
+    public float Temperature { get; private set; } = 0.8f;
+    public int Tokens { get; private set; } = 40;
+    public int? Seed { get; private set; }
+    public int K { get; private set; } = 5;
+    public BreakIt Break { get; private set; } = BreakIt.None;
+    public string? From { get; private set; }
+    public string? To { get; private set; }
+    public int? Layer { get; private set; }
+    public int? Head { get; private set; }
+
+    public static Options Parse(string[] args)
+    {
+        var o = new Options();
+        var rest = new List<string>();
+        for (int i = 0; i < args.Length; i++)
+        {
+            string Value() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value");
+            switch (args[i])
+            {
+                case "--temperature" or "-t": o.Temperature = float.Parse(Value(), System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--tokens" or "-n": o.Tokens = int.Parse(Value()); break;
+                case "--seed": o.Seed = int.Parse(Value()); break;
+                case "--k": o.K = int.Parse(Value()); break;
+                case "--from": o.From = Value(); break;
+                case "--to": o.To = Value(); break;
+                case "--layer": o.Layer = int.Parse(Value()); break;
+                case "--head": o.Head = int.Parse(Value()); break;
+                case "--break": o.Break |= ParseBreak(Value()); break;
+                default: rest.Add(args[i]); break;
+            }
+        }
+
+        if (rest.Count > 0 && Commands.Contains(rest[0])) { o.Command = rest[0]; rest.RemoveAt(0); }
+        if (rest.Count > 0) o.Text = string.Join(' ', rest);
+        return o;
+    }
+
+    private static BreakIt ParseBreak(string value)
+    {
+        var result = BreakIt.None;
+        foreach (var name in value.Split(','))
+            result |= BreakItNames.ByName.TryGetValue(name.Trim(), out var flag)
+                ? flag
+                : throw new ArgumentException($"Unknown --break '{name}'. Try: {string.Join(", ", BreakItNames.ByName.Keys)}");
+        return result;
+    }
+}
