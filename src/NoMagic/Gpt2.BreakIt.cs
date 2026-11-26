@@ -24,9 +24,9 @@ public sealed partial class Gpt2
     {
         Breaks = breaks;
         if (breaks.HasFlag(BreakIt.RandomWeights)) Randomize(seed: 42);
-        if (breaks.HasFlag(BreakIt.NoPositions)) Zero(_wpe);           // every position looks the same
+        if (breaks.HasFlag(BreakIt.NoPositions)) Zero(wpe);           // every position looks the same
 
-        foreach (var block in _blocks)
+        foreach (var block in blocks)
         {
             if (breaks.HasFlag(BreakIt.NoMlp)) Zero(block.MlpDown);   // every MLP outputs 0
             if (breaks.HasFlag(BreakIt.FirstBlockOnly) && block.Layer > 0)
@@ -80,9 +80,9 @@ public sealed partial class Gpt2
         void Fill(float[] a) { for (int i = 0; i < a.Length; i++) a[i] = (float)(rng.NextDouble() * 2 - 1) * 0.04f; }
         void FillAll(float[][] m) { foreach (var row in m) Fill(row); }
 
-        FillAll(_wte);
-        FillAll(_wpe);
-        foreach (var b in _blocks)
+        FillAll(wte);
+        FillAll(wpe);
+        foreach (var b in blocks)
             foreach (var layer in new[] { b.Query, b.Key, b.Value, b.AttentionOut, b.MlpUp, b.MlpDown })
             {
                 FillAll(layer.W);

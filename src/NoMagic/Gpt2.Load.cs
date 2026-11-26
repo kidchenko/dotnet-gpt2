@@ -20,7 +20,7 @@ public sealed partial class Gpt2
 {
     private Gpt2(Gpt2Config config, float[][] wte, float[][] wpe, BlockWeights[] blocks, NormWeights lnF)
     {
-        (Config, _wte, _wpe, _blocks, _lnF) = (config, wte, wpe, blocks, lnF);
+        (Config, this.wte, this.wpe, this.blocks, this.lnF) = (config, wte, wpe, blocks, lnF);
     }
 
     public static Gpt2 Load(WeightsFolder weights, BreakIt breaks = BreakIt.None) => Load(weights.Model, breaks);
