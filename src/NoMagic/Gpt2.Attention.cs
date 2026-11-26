@@ -3,28 +3,21 @@ namespace NoMagic;
 public sealed partial class Gpt2
 {
     /// <summary>
-    /// Single-head attention for the token at position t.
+    /// What token t learns by looking at the tokens before it (one head).
     /// Q = "what am I looking for?", K = "what do I contain?", V = "what do I hand over?".
     /// </summary>
-    private float[] AttendAt(int t, float[][] Q, float[][] K, float[][] V)
-    {
-        float[] weights = AttentionWeights(t, Q, K);
-        var result = new float[V[0].Length];
-        for (int j = 0; j <= t; j++)              // causal: only look at the past and yourself
-            for (int d = 0; d < result.Length; d++)
-                result[d] += weights[j] * V[j][d]; // a weighted blend of the values
-        return result;
-    }
-
-    /// <summary>How much token t looks at each earlier token j: softmax(Q·K / √64).</summary>
-    private float[] AttentionWeights(int t, float[][] Q, float[][] K)
+    float[] AttendAt(int t, float[][] Q, float[][] K, float[][] V, Action<float[]>? watch = null)
     {
         var scores = new float[t + 1];
-        float scale = MathF.Sqrt(Q[t].Length);     // √64 = 8 keeps the scores from exploding
+        for (int j = 0; j <= t; j++)                               // causal: only look backwards
+            scores[j] = Dot(Q[t], K[j]) / MathF.Sqrt(Q[t].Length); // "how relevant is j to me?"
+        float[] weights = Softmax(scores);                         // weights that sum to 1
+        watch?.Invoke(weights);                                    // (lets the visualizer see them)
+        var output = new float[V[0].Length];
         for (int j = 0; j <= t; j++)
-            scores[j] = Dot(Q[t], K[j]) / scale;
-
-        return Softmax(scores);
+            for (int i = 0; i < output.Length; i++)
+                output[i] += weights[j] * V[j][i];                 // blend what the others share
+        return output;
     }
 
     /// <summary>
@@ -34,20 +27,18 @@ public sealed partial class Gpt2
     private float[][] Attention(float[][] x, BlockWeights block)
     {
         float[][] q = Linear(x, block.Query), k = Linear(x, block.Key), v = Linear(x, block.Value);
-        int heads = Config.Heads, size = Config.HeadSize, n = x.Length;
+        var output = NewMatrix(x.Length, Config.EmbeddingSize);
 
-        var concat = NewMatrix(n, Config.EmbeddingSize);
-        for (int h = 0; h < heads; h++)
+        for (int h = 0; h < Config.Heads; h++)
         {
-            float[][] Q = Slice(q, h * size, size), K = Slice(k, h * size, size), V = Slice(v, h * size, size);
-            for (int t = 0; t < n; t++)
-                Attend(t, Q, K, V, block, h).CopyTo(concat[t], h * size); // head h fills columns h*64 .. h*64+63
+            float[][] Q = Head(q, h), K = Head(k, h), V = Head(v, h); // this head's 64 columns
+            for (int t = 0; t < x.Length; t++)
+                Attend(t, Q, K, V, block, h).CopyTo(output[t], h * Config.HeadSize); // side by side
         }
-
-        return Linear(concat, block.AttentionOut);
+        return Linear(output, block.AttentionOut); // mix the 12 heads' answers together
     }
 
-    /// <summary>Columns [start, start + size) of every row: one head's share of the 768 numbers.</summary>
-    private static float[][] Slice(float[][] m, int start, int size) =>
-        m.Select(row => row.AsSpan(start, size).ToArray()).ToArray();
+    /// <summary>Head h's share of each token's 768 numbers: columns h*64 to h*64+63.</summary>
+    private float[][] Head(float[][] m, int h) =>
+        m.Select(row => row.AsSpan(h * Config.HeadSize, Config.HeadSize).ToArray()).ToArray();
 }

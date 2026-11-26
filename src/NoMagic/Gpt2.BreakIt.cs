@@ -50,9 +50,9 @@ public sealed partial class Gpt2
             return (float[])V[t].Clone();
         }
 
-        float[] output = AttendAt(t, Q, K, V);
-        OnAttention?.Invoke(block.Layer, head, t, AttentionWeights(t, Q, K));
-        return output;
+        var watcher = OnAttention;
+        if (watcher is null) return AttendAt(t, Q, K, V);
+        return AttendAt(t, Q, K, V, weights => watcher(block.Layer, head, t, weights)); // computed once
     }
 
     private static float[] OneHot(int length, int index)
