@@ -2,46 +2,35 @@
 using System.Text;
 using NoMagic;
 
+// Parse options → load what the command needs → run it. The demo itself is in Generator.cs.
 Console.OutputEncoding = Encoding.UTF8;
 var options = Options.Parse(args);
 var weights = WeightsFolder.FindOrThrow();
-var tokenizer = Tokenizer.Load(weights);
 
-switch (options.Command)
-{
-    case "info": Commands.Info(weights); return;
-    case "tokens": Commands.Tokens(tokenizer, options.Text); return;
-}
+if (options.Command == "info") { Commands.Info(weights); return; }
+
+var tokenizer = Tokenizer.Load(weights);
+if (options.Command == "tokens") { Commands.Tokens(tokenizer, options.Text); return; }
 
 var model = Gpt2.Load(weights, options.Break);
-
 switch (options.Command)
 {
-    case "topk": Commands.TopK(model, tokenizer, options.Text, options.K); return;
-    case "attention": Commands.Attention(model, tokenizer, options); return;
+    case "topk": Commands.TopK(model, tokenizer, options.Text, options.K); break;
+    case "attention": Commands.Attention(model, tokenizer, options); break;
+    default: Generate(); break;
 }
 
-// ── The whole demo: encode, predict, append, print. Repeat. ─────────────────────────
-var rng = options.Seed is int seed ? new Random(seed) : new Random();
-
-int NextToken(List<int> tokens)
+void Generate()
 {
-    var context = tokens.TakeLast(model.Config.ContextLength).ToArray(); // GPT-2 sees at most 1,024 tokens
-    float[] logits = model.Forward(context);
-    return Sampler.Choose(logits, options.Temperature, rng);
+    var rng = options.Seed is int seed ? new Random(seed) : new Random();
+    var generator = new Generator(model, tokenizer, options.Temperature, rng);
+
+    var clock = Stopwatch.StartNew();
+    generator.Run(options.Text, options.Tokens);
+    clock.Stop();
+
+    Console.WriteLine();
+    Console.Error.WriteLine($"\n[{options.Tokens} tokens in {clock.Elapsed.TotalSeconds:F1}s · " +
+                            $"{options.Tokens / clock.Elapsed.TotalSeconds:F1} tok/s · " +
+                            $"T={options.Temperature} · break={options.Break}]");
 }
-
-List<int> tokens = tokenizer.Encode(options.Text);
-Console.Write(options.Text);
-
-var clock = Stopwatch.StartNew();
-for (int i = 0; i < options.Tokens; i++)
-{
-    int next = NextToken(tokens);
-    tokens.Add(next);
-    Console.Write(tokenizer.Decode(next));
-}
-
-Console.WriteLine();
-Console.Error.WriteLine($"\n[{options.Tokens} tokens in {clock.Elapsed.TotalSeconds:F1}s · " +
-                        $"{options.Tokens / clock.Elapsed.TotalSeconds:F1} tok/s · T={options.Temperature} · break={options.Break}]");
