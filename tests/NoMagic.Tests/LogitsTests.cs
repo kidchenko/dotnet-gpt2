@@ -73,6 +73,33 @@ public class SamplerTests
     [Fact]
     public void Choose_AtTemperatureZero_IsArgMax() =>
         Assert.Equal(1, Sampler.Choose([0.5f, 9f, 9f, 1f], 0, new Random(1)));
+
+    [Fact]
+    public void TopP_KeepsTheLikelyTokens_AndDropsTheTail()
+    {
+        float[] kept = Sampler.TopP([0.05f, 0.5f, 0.15f, 0.3f], 0.8f); // 0.5 + 0.3 = 0.8: enough
+        Assert.Equal([0f, 0.625f, 0f, 0.375f], kept);                  // the two survivors, scaled to add up to 1
+        float[] all = [0.2f, 0.8f];
+        Assert.Same(all, Sampler.TopP(all, 1f));                       // 1 = off
+    }
+
+    [Fact]
+    public void PenalizeRepeats_PushesUsedTokensDown_WhicheverSignTheyHave()
+    {
+        float[] logits = [2f, -2f, 3f];
+        float[] penalized = Sampler.PenalizeRepeats(logits, [0, 1, 1], 2f);
+        Assert.Equal([1f, -4f, 3f], penalized); // 2 / 2, -2 * 2, and token 2 was never used
+        Assert.Equal([2f, -2f, 3f], logits);    // the caller's logits are untouched
+    }
+
+    [Fact]
+    public void SamplingSettings_Defaults_PickExactlyLikePlainTemperature()
+    {
+        var rng1 = new Random(7); var rng2 = new Random(7);
+        float[] logits = Enumerable.Range(0, 100).Select(i => MathF.Sin(i)).ToArray();
+        for (int i = 0; i < 50; i++)
+            Assert.Equal(Sampler.Choose(logits, 0.8f, rng1), new SamplingSettings(0.8f).Choose(logits, [1, 2, 3], rng2));
+    }
 }
 
 /// <summary>GPT-2 medium (355M): the same code, bigger numbers, checked the same way.</summary>
