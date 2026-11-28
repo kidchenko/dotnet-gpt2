@@ -8,7 +8,7 @@ namespace NoMagic;
 public enum BreakIt
 {
     None = 0,
-    NoPositions = 1 << 0,    // forget word order: skip wpe
+    NoPositions = 1 << 0,    // forget word order: zero the position embeddings
     SelfOnly = 1 << 1,       // each token attends only to itself: no context
     FirstBlockOnly = 1 << 2, // run 1 block instead of 12
     NoMlp = 1 << 3,          // skip every MLP: attention only

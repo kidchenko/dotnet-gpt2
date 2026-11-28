@@ -21,7 +21,7 @@ public sealed partial class Gpt2
 
     /// <summary>
     /// LayerNorm: shift each token's 768 numbers to mean 0 and spread 1,
-    /// then scale and shift them with learned gamma and beta.
+    /// then stretch and move them with the learned Scale and Shift.
     /// </summary>
     private static float[][] LayerNorm(float[][] x, NormWeights norm)
     {
@@ -34,7 +34,7 @@ public sealed partial class Gpt2
 
             result[t] = new float[x[t].Length];
             for (int i = 0; i < x[t].Length; i++)
-                result[t][i] = (x[t][i] - mean) * invStd * norm.Gamma[i] + norm.Beta[i];
+                result[t][i] = (x[t][i] - mean) * invStd * norm.Scale[i] + norm.Shift[i];
         }
         return result;
     }

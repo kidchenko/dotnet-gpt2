@@ -3,24 +3,25 @@ namespace NoMagic;
 /// <summary>A linear layer: W is stored as [out][in], so each output is one dot product with a row.</summary>
 public sealed record LinearWeights(float[][] W, float[] Bias);
 
-/// <summary>LayerNorm's learned scale (gamma) and shift (beta).</summary>
-public sealed record NormWeights(float[] Gamma, float[] Beta);
+/// <summary>LayerNorm's learned Scale and Shift (papers call them gamma and beta).</summary>
+public sealed record NormWeights(float[] Scale, float[] Shift);
 
 public sealed record BlockWeights(
     int Layer,
-    NormWeights Ln1, LinearWeights Query, LinearWeights Key, LinearWeights Value, LinearWeights AttentionOut,
-    NormWeights Ln2, LinearWeights MlpUp, LinearWeights MlpDown)
+    NormWeights AttentionNorm, LinearWeights Query, LinearWeights Key, LinearWeights Value, LinearWeights AttentionOut,
+    NormWeights MlpNorm, LinearWeights MlpUp, LinearWeights MlpDown)
 {
     public long ParameterCount =>
         new[] { Query, Key, Value, AttentionOut, MlpUp, MlpDown }.Sum(l => (long)l.W.Length * l.W[0].Length + l.Bias.Length)
-        + 2 * (Ln1.Gamma.Length + Ln2.Gamma.Length);
+        + 2 * (AttentionNorm.Scale.Length + MlpNorm.Scale.Length);
 }
 
 public sealed partial class Gpt2
 {
-    private Gpt2(Gpt2Config config, float[][] wte, float[][] wpe, BlockWeights[] blocks, NormWeights lnF)
+    private Gpt2(Gpt2Config config, float[][] tokenEmbeddings, float[][] positionEmbeddings, BlockWeights[] blocks, NormWeights finalNorm)
     {
-        (Config, this.wte, this.wpe, this.blocks, this.lnF) = (config, wte, wpe, blocks, lnF);
+        (Config, this.tokenEmbeddings, this.positionEmbeddings, this.blocks, this.finalNorm) =
+            (config, tokenEmbeddings, positionEmbeddings, blocks, finalNorm);
     }
 
     public static Gpt2 Load(WeightsFolder weights, BreakIt breaks = BreakIt.None) => Load(weights.Model, breaks);
@@ -35,14 +36,18 @@ public sealed partial class Gpt2
         var blocks = new BlockWeights[config.Layers];
         for (int i = 0; i < config.Layers; i++)
         {
-            string p = $"h.{i}.";
-            var (q, k, v) = SplitQkv(file, p + "attn.c_attn", config.EmbeddingSize);
+            string prefix = $"h.{i}.";
+            var (q, k, v) = SplitQkv(file, prefix + "attn.c_attn", config.EmbeddingSize);
             blocks[i] = new BlockWeights(i,
-                Norm(file, p + "ln_1"), q, k, v, Conv1D(file, p + "attn.c_proj"),
-                Norm(file, p + "ln_2"), Conv1D(file, p + "mlp.c_fc"), Conv1D(file, p + "mlp.c_proj"));
+                Norm(file, prefix + "ln_1"), q, k, v, Conv1D(file, prefix + "attn.c_proj"),   // ln_1 = AttentionNorm
+                Norm(file, prefix + "ln_2"), Conv1D(file, prefix + "mlp.c_fc"), Conv1D(file, prefix + "mlp.c_proj")); // ln_2 = MlpNorm
         }
 
-        var model = new Gpt2(config, file.ReadMatrix("wte.weight"), file.ReadMatrix("wpe.weight"), blocks, Norm(file, "ln_f"));
+        var model = new Gpt2(config,
+            tokenEmbeddings: file.ReadMatrix("wte.weight"),    // wte = "word token embeddings"
+            positionEmbeddings: file.ReadMatrix("wpe.weight"), // wpe = "word position embeddings"
+            blocks: blocks,
+            finalNorm: Norm(file, "ln_f"));
         model.ApplyBreaks(breaks);
         return model;
     }

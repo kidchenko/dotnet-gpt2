@@ -27,29 +27,29 @@ sealed class Options
 
     public static Options Parse(string[] args)
     {
-        var o = new Options();
+        var options = new Options();
         var rest = new List<string>();
         for (int i = 0; i < args.Length; i++)
         {
             string Value() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value");
             switch (args[i])
             {
-                case "--temperature" or "-t": o.Temperature = float.Parse(Value(), System.Globalization.CultureInfo.InvariantCulture); break;
-                case "--tokens" or "-n": o.Tokens = int.Parse(Value()); break;
-                case "--seed": o.Seed = int.Parse(Value()); break;
-                case "--k": o.K = int.Parse(Value()); break;
-                case "--from": o.From = Value(); break;
-                case "--to": o.To = Value(); break;
-                case "--layer": o.Layer = int.Parse(Value()); break;
-                case "--head": o.Head = int.Parse(Value()); break;
-                case "--break": o.Break |= ParseBreak(Value()); break;
+                case "--temperature" or "-t": options.Temperature = float.Parse(Value(), System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--tokens" or "-n": options.Tokens = int.Parse(Value()); break;
+                case "--seed": options.Seed = int.Parse(Value()); break;
+                case "--k": options.K = int.Parse(Value()); break;
+                case "--from": options.From = Value(); break;
+                case "--to": options.To = Value(); break;
+                case "--layer": options.Layer = int.Parse(Value()); break;
+                case "--head": options.Head = int.Parse(Value()); break;
+                case "--break": options.Break |= ParseBreak(Value()); break;
                 default: rest.Add(args[i]); break;
             }
         }
 
-        if (rest.Count > 0 && Commands.Contains(rest[0])) { o.Command = rest[0]; rest.RemoveAt(0); }
-        if (rest.Count > 0) o.Text = string.Join(' ', rest);
-        return o;
+        if (rest.Count > 0 && Commands.Contains(rest[0])) { options.Command = rest[0]; rest.RemoveAt(0); }
+        if (rest.Count > 0) options.Text = string.Join(' ', rest);
+        return options;
     }
 
     private static BreakIt ParseBreak(string value)

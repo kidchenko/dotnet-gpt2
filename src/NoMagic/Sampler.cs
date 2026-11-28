@@ -49,7 +49,7 @@ public static class Sampler
     {
         float[] probs = Gpt2.Softmax(logits);
         return probs
-            .Select((p, token) => (Token: token, Probability: p))
+            .Select((probability, token) => (Token: token, Probability: probability))
             .OrderByDescending(x => x.Probability)
             .Take(k)
             .ToArray();

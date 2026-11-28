@@ -24,7 +24,7 @@ public sealed partial class Gpt2
     {
         Breaks = breaks;
         if (breaks.HasFlag(BreakIt.RandomWeights)) Randomize(seed: 42);
-        if (breaks.HasFlag(BreakIt.NoPositions)) Zero(wpe);           // every position looks the same
+        if (breaks.HasFlag(BreakIt.NoPositions)) Zero(positionEmbeddings); // every position looks the same
 
         foreach (var block in blocks)
         {
@@ -57,9 +57,9 @@ public sealed partial class Gpt2
 
     private static float[] OneHot(int length, int index)
     {
-        var v = new float[length];
-        v[index] = 1;
-        return v;
+        var vector = new float[length];
+        vector[index] = 1;
+        return vector;
     }
 
     private static void Zero(LinearWeights layer)
@@ -80,15 +80,15 @@ public sealed partial class Gpt2
         void Fill(float[] a) { for (int i = 0; i < a.Length; i++) a[i] = (float)(rng.NextDouble() * 2 - 1) * 0.04f; }
         void FillAll(float[][] m) { foreach (var row in m) Fill(row); }
 
-        FillAll(wte);
-        FillAll(wpe);
-        foreach (var b in blocks)
-            foreach (var layer in new[] { b.Query, b.Key, b.Value, b.AttentionOut, b.MlpUp, b.MlpDown })
+        FillAll(tokenEmbeddings);
+        FillAll(positionEmbeddings);
+        foreach (var block in blocks)
+            foreach (var layer in new[] { block.Query, block.Key, block.Value, block.AttentionOut, block.MlpUp, block.MlpDown })
             {
                 FillAll(layer.W);
                 Fill(layer.Bias);
             }
-        // LayerNorm gamma/beta stay at their trained values so the numbers don't blow up;
+        // LayerNorm Scale/Shift stay at their trained values so the numbers don't blow up;
         // the model still knows nothing about language.
     }
 }

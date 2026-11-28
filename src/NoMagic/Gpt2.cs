@@ -7,24 +7,24 @@ public sealed partial class Gpt2
 {
     public Gpt2Config Config { get; }
 
-    private readonly float[][] wte;         // token embeddings:    [50,257][768]
-    private readonly float[][] wpe;         // position embeddings: [1,024][768]
-    private readonly BlockWeights[] blocks; // 12 transformer blocks
-    private readonly NormWeights lnF;       // the final LayerNorm
+    private readonly float[][] tokenEmbeddings;    // 768 numbers per token:    [50,257][768] ("wte" in the file)
+    private readonly float[][] positionEmbeddings; // 768 numbers per position: [1,024][768]  ("wpe" in the file)
+    private readonly BlockWeights[] blocks;        // 12 transformer blocks
+    private readonly NormWeights finalNorm;        // the final LayerNorm      ("ln_f" in the file)
 
     /// <summary>
     /// The whole forward pass: embed → 12 blocks → final LayerNorm → a score for every next token.
     /// </summary>
     public float[] Forward(int[] tokens)
     {
-        var x = Embed(tokens);                                     // token + position vectors
-        foreach (var block in blocks)                              // 12 times
+        var x = Embed(tokens);                                               // token + position vectors
+        foreach (var block in blocks)                                        // 12 times
         {
-            x = Add(x, Attention(LayerNorm(x, block.Ln1), block)); // tokens talk to each other
-            x = Add(x, Mlp(LayerNorm(x, block.Ln2), block));       // each token thinks alone
+            x = Add(x, Attention(LayerNorm(x, block.AttentionNorm), block)); // tokens talk
+            x = Add(x, Mlp(LayerNorm(x, block.MlpNorm), block));             // each token thinks
         }
-        x = LayerNorm(x, lnF);
-        return Logits(x[^1]);                                      // reuse wte (weight tying)
+        x = LayerNorm(x, finalNorm);
+        return Logits(x[^1]);                                                // weight tying
     }
 
     /// <summary>Each token becomes 768 numbers: what the token is + where it sits.</summary>
@@ -35,26 +35,26 @@ public sealed partial class Gpt2
         {
             x[t] = new float[Config.EmbeddingSize];
             for (int i = 0; i < x[t].Length; i++)
-                x[t][i] = wte[tokens[t]][i] + wpe[t][i]; // what the token is + where it sits
+                x[t][i] = tokenEmbeddings[tokens[t]][i] + positionEmbeddings[t][i]; // what + where
         }
         return x;
     }
 
     /// <summary>
     /// Score every word in the vocabulary: how similar is the final hidden state to that word's embedding?
-    /// GPT-2 reuses wte here ("weight tying"), so there's no separate output matrix.
+    /// GPT-2 reuses the token embeddings here ("weight tying"), so there's no separate output matrix.
     /// </summary>
     private float[] Logits(float[] hidden)
     {
-        var logits = new float[wte.Length];
-        for (int token = 0; token < wte.Length; token++)
-            logits[token] = Dot(hidden, wte[token]);
+        var logits = new float[tokenEmbeddings.Length];
+        for (int token = 0; token < tokenEmbeddings.Length; token++)
+            logits[token] = Dot(hidden, tokenEmbeddings[token]);
         return logits;
     }
 
     /// <summary>The parameters, layer by layer, after loading (see Gpt2.Load.cs).</summary>
     public long ParameterCount =>
-        Count(wte) + Count(wpe) + lnF.Gamma.Length * 2 + blocks.Sum(b => b.ParameterCount);
+        Count(tokenEmbeddings) + Count(positionEmbeddings) + finalNorm.Scale.Length * 2 + blocks.Sum(b => b.ParameterCount);
 
     private static long Count(float[][] m) => (long)m.Length * m[0].Length;
 }

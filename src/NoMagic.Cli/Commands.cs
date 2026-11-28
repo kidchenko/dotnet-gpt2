@@ -9,11 +9,11 @@ static class Commands
     {
         var file = SafeTensors.Open(weights.Model);
         long total = 0;
-        foreach (var t in file.Tensors.Values.OrderBy(t => t.Start))
+        foreach (var tensor in file.Tensors.Values.OrderBy(t => t.Start))
         {
-            long count = t.Shape.Aggregate(1L, (a, b) => a * b);
-            if (!t.Name.EndsWith(".attn.bias")) total += count; // attn.bias is a stored causal mask, not a weight
-            Console.WriteLine($"{t.Name,-28} {t.DType}  [{string.Join(", ", t.Shape)}]");
+            long count = tensor.Shape.Aggregate(1L, (a, b) => a * b);
+            if (!tensor.Name.EndsWith(".attn.bias")) total += count; // attn.bias is a stored causal mask, not a weight
+            Console.WriteLine($"{tensor.Name,-28} {tensor.DType}  [{string.Join(", ", tensor.Shape)}]");
         }
         Console.WriteLine($"\n{file.Tensors.Count} tensors · {total:N0} parameters");
     }
@@ -33,17 +33,17 @@ static class Commands
     {
         var logits = model.Forward(tokenizer.Encode(text).ToArray());
         Console.WriteLine($"\"{text}\" →");
-        foreach (var (token, p) in Sampler.TopK(logits, k))
-            Console.WriteLine($"  {Show(tokenizer.Decode(token)),-14} {p,7:P1}  {Bar(p)}");
+        foreach (var (token, probability) in Sampler.TopK(logits, k))
+            Console.WriteLine($"  {Show(tokenizer.Decode(token)),-14} {probability,7:P1}  {Bar(probability)}");
     }
 
     /// <summary>
     /// Attention patterns. With --from and --to: rank all 144 heads by how much "from" looks at "to".
     /// With --from, --layer and --head: show where "from" looks in that one head.
     /// </summary>
-    public static void Attention(Gpt2 model, Tokenizer tokenizer, Options o)
+    public static void Attention(Gpt2 model, Tokenizer tokenizer, Options options)
     {
-        var ids = tokenizer.Encode(o.Text);
+        var ids = tokenizer.Encode(options.Text);
 
         // maps[layer][head][query] = how much that query token looked at each token before it
         var maps = new float[model.Config.Layers][][][];
@@ -57,9 +57,9 @@ static class Commands
         model.OnAttention = null;
         var words = ids.Select(id => tokenizer.Decode(id).Trim()).ToList();
 
-        int query = o.From is null ? ids.Count - 1 : FindWord(words, o.From);
+        int query = options.From is null ? ids.Count - 1 : FindWord(words, options.From);
 
-        if (o.Layer is int layer && o.Head is int head)
+        if (options.Layer is int layer && options.Head is int head)
         {
             Console.WriteLine($"Layer {layer}, head {head}: where does \"{words[query]}\" look?\n");
             var row = maps[layer][head][query];
@@ -68,15 +68,15 @@ static class Commands
             return;
         }
 
-        if (o.To is null) throw new ArgumentException("attention needs --to <word>, or --layer and --head");
-        int key = FindWord(words, o.To);
+        if (options.To is null) throw new ArgumentException("attention needs --to <word>, or --layer and --head");
+        int key = FindWord(words, options.To);
         var ranked = from l in Enumerable.Range(0, maps.Length)
                      from h in Enumerable.Range(0, maps[l].Length)
                      orderby maps[l][h][query][key] descending
                      select (Layer: l, Head: h, Weight: maps[l][h][query][key]);
 
         Console.WriteLine($"Heads where \"{words[query]}\" attends most to \"{words[key]}\":\n");
-        foreach (var (l, h, w) in ranked.Take(o.K))
+        foreach (var (l, h, w) in ranked.Take(options.K))
             Console.WriteLine($"  layer {l,2} head {h,2}  {w,6:P1}  {Bar(w)}");
     }
 
@@ -88,5 +88,5 @@ static class Commands
 
     private static string Show(string piece) => "'" + piece.Replace("\n", "\\n") + "'";
 
-    private static string Bar(float p) => new('█', (int)MathF.Round(p * 30));
+    private static string Bar(float probability) => new('█', (int)MathF.Round(probability * 30));
 }

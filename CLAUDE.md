@@ -11,6 +11,8 @@ The audience is .NET developers with no ML background. The code *is* the explana
 - Plain `float[]` / `float[][]` and `for` loops. No clever abstractions, no generic tensor library.
 - Each concept lives in a small, self-contained method that fits on a slide (around 15 lines).
 - Comments explain *why*, in plain English, the way a speaker would say it.
+- Names are plain English too: `tokenEmbeddings`, not `wte`; `AttentionNorm`, not `ln_1`; `Scale`/`Shift`, not gamma/beta.
+  GPT-2's own short names appear only as tensor-name strings in `Gpt2.Load.cs`, with a comment saying what they mean.
 - Speed only needs to be "fine for a live demo" (a few tokens per second). It runs on a MacBook M4 (ARM64).
   `System.Numerics.Tensors.TensorPrimitives.Dot` is the only acceptable speedup, and only if the loop version stays visible.
 - Target: .NET 11 (`net11.0`, pinned in `global.json`), nullable enabled, no warnings (warnings are errors).
@@ -29,17 +31,17 @@ The running example sentence is "The cat sat …". Live generation uses English,
 2. **Tokens.** BPE tokenizer from `vocab.json` + `merges.txt`, written by hand (byte-level BPE, GPT-2's regex pre-split, byte-to-unicode map).
    Fallback if time runs short: `Microsoft.ML.Tokenizers`, used openly.
    It has to show the Thai-vs-English token count comparison.
-3. **Embeddings.** `wte[token] + wpe[position]`.
+3. **Embeddings.** `tokenEmbeddings[token] + positionEmbeddings[position]`.
 4. **Attention.** A single-head `AttendAt(t, Q, K, V)` (causal, scaled by √64, softmax, weighted blend of V), then multi-head on top: 12 heads of 64, concatenated, then output projection.
 5. **Block.** Pre-norm: `x = x + Attn(LN(x)); x = x + MLP(LN(x))`. The MLP is 768 → 3072 → 768 with GELU.
-6. **Forward.** Embed → 12 blocks → final LayerNorm → logits = last hidden state · `wte`ᵀ (weight tying).
+6. **Forward.** Embed → 12 blocks → final LayerNorm → logits = last hidden state · `tokenEmbeddings`ᵀ (weight tying).
 7. **Sampling.** Logits ÷ temperature → softmax → weighted pick. Also top-k output, for the "guess the next word" slide.
 
 ### Draft method shapes from the slides (keep the code close to these)
 
 ```csharp
 float[] AttendAt(int t, float[][] Q, float[][] K, float[][] V)
-float[] Forward(int[] tokens)   // Embed, foreach block { Add(x, Attn(LN)), Add(x, Mlp(LN)) }, LN, Logits(x[^1], wte)
+float[] Forward(int[] tokens)   // Embed, foreach block { Add(x, Attn(LN)), Add(x, Mlp(LN)) }, LN, Logits(x[^1])
 int Sample(float[] logits, float temperature)
 ```
 
@@ -51,7 +53,7 @@ Format: 8-byte little-endian header length, then a JSON header (`dtype`, `shape`
 
 1. **Transposed weights.** GPT-2 uses Conv1D, so weights are stored as `[in, out]`.
 2. **Packed QKV.** `h.N.attn.c_attn.weight` is `[768, 2304]`. Split it into Q, K and V of 768 each, then 12 heads × 64.
-3. **Weight tying.** There's no `lm_head`. Logits use `wte`.
+3. **Weight tying.** There's no `lm_head`. Logits reuse `tokenEmbeddings`.
 4. **GELU.** Use the tanh approximation: `0.5x(1 + tanh(√(2/π)(x + 0.044715x³)))`.
 5. **Tensor names.** They have no `transformer.` prefix in this file (`wte.weight`, `h.0.ln_1.weight`, …). Check the header JSON.
 
