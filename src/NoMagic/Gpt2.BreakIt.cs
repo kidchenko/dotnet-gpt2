@@ -42,7 +42,7 @@ public sealed partial class Gpt2
     /// "self-only" is the one switch that changes behaviour: token t sees only itself,
     /// so all it can get back is its own value vector.
     /// </summary>
-    private float[] Attend(int t, float[][] Q, float[][] K, float[][] V, BlockWeights block, int head)
+    private float[] Attend(int t, float[] query, float[][] K, float[][] V, BlockWeights block, int head)
     {
         if (Breaks.HasFlag(BreakIt.SelfOnly))
         {
@@ -51,8 +51,8 @@ public sealed partial class Gpt2
         }
 
         var watcher = OnAttention;
-        if (watcher is null) return AttendAt(t, Q, K, V);
-        return AttendAt(t, Q, K, V, weights => watcher(block.Layer, head, t, weights)); // computed once
+        if (watcher is null) return AttendAt(t, query, K, V);
+        return AttendAt(t, query, K, V, weights => watcher(block.Layer, head, t, weights)); // computed once
     }
 
     private static float[] OneHot(int length, int index)

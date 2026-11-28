@@ -28,11 +28,22 @@ public sealed partial class Gpt2
         return output;
     }
 
-    /// <summary>The same linear layer applied to every token (in parallel: tokens don't depend on each other here).</summary>
+    /// <summary>
+    /// The same linear layer for every token, in parallel. Every (token, output row) pair is independent,
+    /// so the work is cut into slices of 64 rows and shared across the CPU cores. That keeps every core busy
+    /// even for a single token, which is all a KV-cached step has.
+    /// </summary>
     private static float[][] Linear(float[][] x, LinearWeights layer)
     {
-        var output = new float[x.Length][];
-        Parallel.For(0, x.Length, t => output[t] = Linear(x[t], layer));
+        const int Slice = 64;
+        int rows = layer.W.Length, slices = (rows + Slice - 1) / Slice;
+        var output = NewMatrix(x.Length, rows);
+        Parallel.For(0, x.Length * slices, n =>
+        {
+            int t = n / slices, first = n % slices * Slice;
+            for (int j = first; j < Math.Min(first + Slice, rows); j++)
+                output[t][j] = layer.Bias[j] + Dot(layer.W[j], x[t]); // the same sum as Linear above
+        });
         return output;
     }
 

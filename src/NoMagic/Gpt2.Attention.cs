@@ -4,13 +4,13 @@ public sealed partial class Gpt2
 {
     /// <summary>
     /// What token t learns by looking at the tokens before it (one head).
-    /// Q = "what am I looking for?", K = "what do I contain?", V = "what do I hand over?".
+    /// query = "what am I looking for?", K = "what does each token contain?", V = "what does it hand over?".
     /// </summary>
-    float[] AttendAt(int t, float[][] Q, float[][] K, float[][] V, Action<float[]>? watch = null)
+    float[] AttendAt(int t, float[] query, float[][] K, float[][] V, Action<float[]>? watch = null)
     {
         var scores = new float[t + 1];
-        for (int j = 0; j <= t; j++)                               // causal: only look backwards
-            scores[j] = Dot(Q[t], K[j]) / MathF.Sqrt(Q[t].Length); // "how relevant is j to me?"
+        for (int j = 0; j <= t; j++)                                 // causal: only look backwards
+            scores[j] = Dot(query, K[j]) / MathF.Sqrt(query.Length); // "how relevant is j to me?"
         float[] weights = Softmax(scores);                         // weights that sum to 1
         watch?.Invoke(weights);                                    // (lets the visualizer see them)
         var output = new float[V[0].Length];
@@ -33,7 +33,7 @@ public sealed partial class Gpt2
         {
             float[][] Q = Head(q, h), K = Head(k, h), V = Head(v, h); // this head's 64 columns
             for (int t = 0; t < x.Length; t++)
-                Attend(t, Q, K, V, block, h).CopyTo(output[t], h * Config.HeadSize); // side by side
+                Attend(t, Q[t], K, V, block, h).CopyTo(output[t], h * Config.HeadSize); // side by side
         }
         return Linear(output, block.AttentionOut); // mix the 12 heads' answers together
     }

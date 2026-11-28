@@ -27,15 +27,18 @@ public sealed partial class Gpt2
         return Logits(x[^1]);                                                // weight tying
     }
 
-    /// <summary>Each token becomes 768 numbers: what the token is + where it sits.</summary>
-    private float[][] Embed(int[] tokens)
+    /// <summary>
+    /// Each token becomes 768 numbers: what the token is + where it sits.
+    /// <paramref name="firstPosition"/> is 0, except when a KV cache already holds the tokens before these.
+    /// </summary>
+    private float[][] Embed(int[] tokens, int firstPosition = 0)
     {
         var x = new float[tokens.Length][];
         for (int t = 0; t < tokens.Length; t++)
         {
             x[t] = new float[Config.EmbeddingSize];
             for (int i = 0; i < x[t].Length; i++)
-                x[t][i] = tokenEmbeddings[tokens[t]][i] + positionEmbeddings[t][i]; // what + where
+                x[t][i] = tokenEmbeddings[tokens[t]][i] + positionEmbeddings[firstPosition + t][i]; // what + where
         }
         return x;
     }
@@ -47,8 +50,8 @@ public sealed partial class Gpt2
     private float[] Logits(float[] hidden)
     {
         var logits = new float[tokenEmbeddings.Length];
-        for (int token = 0; token < tokenEmbeddings.Length; token++)
-            logits[token] = Dot(hidden, tokenEmbeddings[token]);
+        Parallel.For(0, tokenEmbeddings.Length, token =>          // a for loop, shared across the CPU cores
+            logits[token] = Dot(hidden, tokenEmbeddings[token]));
         return logits;
     }
 

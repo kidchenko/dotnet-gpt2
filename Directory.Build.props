@@ -4,5 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Compile every method fully optimized from the start. By default .NET first runs quick, unoptimized code
+         and upgrades hot methods later, which made the first ~40 tokens about 4 times slower than the rest. -->
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
 </Project>
