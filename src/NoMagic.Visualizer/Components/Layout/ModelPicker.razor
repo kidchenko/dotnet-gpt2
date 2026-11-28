@@ -1,0 +1,23 @@
+@* Switch every page between GPT-2 small and medium. Medium shows up once tools/download-weights.sh medium has run. *@
+@inject ModelService Model
+@inject NavigationManager Navigation
+
+<label class="model-picker">model
+    <select value="@Model.Size" @onchange="Switch">
+        @foreach (var size in ModelService.Sizes)
+        {
+            <option value="@size" disabled="@(!ModelService.IsDownloaded(size))">@Label(size)</option>
+        }
+    </select>
+</label>
+
+@code {
+    private void Switch(ChangeEventArgs e)
+    {
+        Model.Use((string)e.Value!);
+        Navigation.Refresh(forceReload: true); // start the page over with the other model
+    }
+
+    private static string Label(string size) =>
+        (size == "small" ? "small · 124M" : "medium · 355M") + (ModelService.IsDownloaded(size) ? "" : " (not downloaded)");
+}

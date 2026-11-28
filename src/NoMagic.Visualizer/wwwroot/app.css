@@ -198,3 +198,7 @@ button.chip.picked { border-color: var(--accent); color: var(--accent); }
 .check { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.8em; }
 .check input { width: 1.1em; height: 1.1em; accent-color: var(--accent); }
 .hint.small { font-size: 0.7em; margin: 0 0 0.3rem 9em; }
+
+/* Header: the small/medium switch */
+.top .spacer { flex: 1; }
+.model-picker { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.8em; }

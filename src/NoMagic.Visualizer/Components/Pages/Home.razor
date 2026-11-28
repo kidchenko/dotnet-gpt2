@@ -11,7 +11,7 @@
 <div class="cards">
     <a class="card" href="embeddings">
         <h2>Embeddings</h2>
-        <p>Every token is 768 numbers. Similar words, similar numbers.</p>
+        <p>Every token is a list of numbers. Similar words, similar numbers.</p>
     </a>
     <a class="card" href="attention">
         <h2>Attention</h2>
@@ -29,9 +29,9 @@
 
 <Explain Title="How to use this visualizer">
     <ol>
-        <li><strong>Embeddings</strong>: click a token to see its 768 numbers (what it is + where it is) and the
+        <li><strong>Embeddings</strong>: click a token to see its numbers (what it is + where it is) and the
             tokens whose numbers are closest. Try <code> Bangkok</code>.</li>
-        <li><strong>Attention</strong>: see which earlier words each word looks at, for any of the 144 heads.
+        <li><strong>Attention</strong>: see which earlier words each word looks at, for any head in any layer.
             Start with "Find heads" for <code>it</code> → <code>animal</code>.</li>
         <li><strong>Next word</strong>: type text, see the model's top guesses for the next token with their probabilities.</li>
         <li><strong>Temperature</strong>: generate text live and move the slider from boring to chaotic.</li>

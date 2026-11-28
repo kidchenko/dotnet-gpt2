@@ -40,7 +40,7 @@ public class VisualizerTests(ModelFixture fixture, ITestOutputHelper output) : I
         async Task<List<string>> Run()
         {
             var pieces = new List<string>();
-            await foreach (var piece in Service.GenerateAsync("The cat sat", 0.8f, seed: 1, count: 5)) pieces.Add(piece);
+            await foreach (var piece in Service.GenerateAsync("The cat sat", new SamplingSettings(0.8f), seed: 1, count: 5)) pieces.Add(piece);
             return pieces;
         }
         var first = await Run();

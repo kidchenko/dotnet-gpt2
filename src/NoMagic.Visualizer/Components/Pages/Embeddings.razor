@@ -3,9 +3,9 @@
 
 <PageTitle>Embeddings · No Magic</PageTitle>
 
-<h1>A word is <em>768 numbers</em></h1>
+<h1>A word is <em>@Model.Config.EmbeddingSize.ToString("N0") numbers</em></h1>
 <p class="lede">
-    Before any attention happens, every token is swapped for 768 numbers: what the token is, plus where it sits.
+    Before any attention happens, every token is swapped for a list of numbers: what the token is, plus where it sits.
     Nobody wrote these numbers. GPT-2 learned them, and words used in similar places ended up with similar numbers.
 </p>
 
@@ -90,17 +90,17 @@
 <Explain>
     <h3>The squares</h3>
     <ul>
-        <li>Each grid is one list of <strong>768 numbers</strong>, drawn as 24 rows of 32 squares, reading left to right.</li>
+        <li>Each grid is one list of <strong>@Model.Config.EmbeddingSize.ToString("N0") numbers</strong> (768 in small, 1,024 in medium), drawn in rows of 32 squares, reading left to right.</li>
         <li><span class="swatch"></span> orange is above zero, <span class="swatch negative"></span> blue is below zero. The brighter the square, the further from zero.
             Hover a square for its exact value.</li>
         <li>The <strong>what</strong> numbers are the same wherever the word appears. The <strong>where</strong> numbers depend only on
             the position, so every token at position 1 gets the same ones. Block 0 receives their <strong>sum</strong>:
             the <code>tokenEmbeddings[token] + positionEmbeddings[position]</code> line in <code>Embed</code>.</li>
-        <li>No single number means "animal" or "plural". The meaning is spread across all 768 of them.</li>
+        <li>No single number means "animal" or "plural". The meaning is spread across all of them.</li>
     </ul>
     <h3>The similarity bars</h3>
     <ul>
-        <li><strong>Similarity</strong> compares two lists of 768 numbers: 1 means they point the same way, 0 means unrelated.
+        <li><strong>Similarity</strong> compares two lists of numbers: 1 means they point the same way, 0 means unrelated.
             (It's the dot product divided by both lengths, called cosine similarity.)</li>
         <li>It only uses the <strong>what</strong> numbers, so position doesn't matter here.</li>
         <li>Nobody taught GPT-2 any of this. Words used in similar places got pushed to similar numbers while it learned to predict the next word.</li>

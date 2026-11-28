@@ -16,19 +16,42 @@ dotnet run -c Release -- "The meaning of life is" --temperature 0.8 --tokens 40
 Requires the .NET 11 SDK (see `global.json`).
 
 To try GPT-2 medium (355M), run `./tools/download-weights.sh medium` (about 1.5 GB, into `weights/gpt2-medium/`)
-and add `--model medium` to any command. It's the same code with bigger numbers, at about 3 tokens per second on an M4.
+and add `--model medium` to any command. It's the same code with bigger numbers, and its logits are checked
+against PyTorch the same way as small's.
 
 ### Commands
 
 | Command | What it shows |
 |---|---|
 | `dotnet run -c Release -- "prompt" [-t 0.8] [-n 40] [--seed 1]` | Live generation, streamed token by token |
+| `... --top-p 0.9 --penalty 1.3` | Better sampling: top-p cuts the long tail of unlikely tokens, the repetition penalty stops loops (both off by default) |
+| `... --model medium` | GPT-2 medium (355M) instead of small (124M) |
+| `... --no-cache` | Turn the KV cache off: re-read the whole text for every token (same text, much slower) |
 | `... --break no-positions,self-only,first-block,no-mlp,random-weights` | The "break it" ablations (combinable) |
 | `... tokens "สวัสดีครับ คุณสบายดีไหม"` | Token IDs, pieces, and character vs token counts |
 | `... topk "The cat sat on the" --k 3` | The top-k next-token guesses |
-| `... attention "<sentence>" --from it --to animal` | Ranks all 144 heads by how much `it` looks at `animal` |
+| `... attention "<sentence>" --from it --to animal` | Ranks every head (144 in small) by how much `it` looks at `animal` |
 | `... attention "<sentence>" --from it --layer 4 --head 3` | One head's attention row |
 | `... info` | Every tensor in `model.safetensors` with its shape |
+
+### Speed
+
+Tokens per second on a MacBook M4, CPU only (best of 3, prompt "The meaning of life is"):
+
+| Model | KV cache, 40 tokens | KV cache, 200 tokens | no cache, 40 tokens | no cache, 200 tokens |
+|---|---|---|---|---|
+| small (124M) | 112 | 107 | 16 | 3.7 |
+| medium (355M) | 41 | 42 | 4.7 | 1.0 |
+
+Three things make it fast, and none of them changes the text it writes (the tests check this):
+
+- **KV cache** (`Gpt2.KvCache.cs`): each token's keys and values are kept, so every new token runs through the
+  model on its own instead of re-reading the whole text. Without it, the cost per token grows with the text.
+- **All cores, even for one token**: `Linear` and `Logits` share their rows out across the CPU cores with `Parallel.For`.
+- **No JIT warm-up**: `<TieredCompilation>false</TieredCompilation>` in `Directory.Build.props`. By default .NET starts
+  with quick, unoptimized code and upgrades hot methods later, which made the first ~40 tokens about 4 times slower.
+
+The plain `Forward(int[] tokens)` is still there as the readable version. `Forward(newTokens, cache)` is the fast path.
 
 ## The visualizer
 
@@ -51,7 +74,10 @@ temperature slider. It runs the same `NoMagic` model in the same process (no API
    dotnet run -c Release --project src/NoMagic.Visualizer
    ```
 
-4. Open **http://localhost:5190**. The weights take a second or two to load, and the page says
+4. Open **http://localhost:5190**. The **model** menu at the top right switches every page between small and
+   medium (medium is listed once `./tools/download-weights.sh medium` has run). To start with medium, run
+   `dotnet run -c Release --project src/NoMagic.Visualizer -- --model medium`.
+   The weights take a few seconds to load, and the page says
    "Loading weights…" until they're ready. Press `Ctrl+C` in the terminal to stop it.
 
 Use `-c Release`: a Debug build works, but generation is a lot slower.
@@ -61,7 +87,7 @@ Use `-c Release`: a Debug build works, but generation is a lot slower.
 | `/embeddings` | Every token as 768 numbers: what it is (`tokenEmbeddings`) + where it is (`positionEmbeddings`) = what block 0 receives, drawn as grids. Next to them, the tokens with the most similar numbers (`' Bangkok'` → `' Thailand'`) and a compare box |
 | `/attention` | Token × token heatmap for any layer and head (0 to 11). Click a row to see that token's weights as bars. "Find heads" ranks all 144 heads by how much `from` looks at `to` (try `it` → `animal`: layer 4, head 3). |
 | `/next-word` | The top-k next-token guesses with their probabilities (`The cat sat on the`). Click a guess, or "Take the top guess", to append it and guess again: the generation loop, one step at a time |
-| `/generate` | Live generation, streamed token by token, with a temperature slider (0.1 to 2.0) and a seed. "Compare 0.2 · 0.8 · 1.5" writes three stories side by side with the same seed |
+| `/generate` | Live generation, streamed token by token, with a temperature slider (0.1 to 2.0), top-p and repetition penalty sliders, and a seed. "Compare 0.2 · 0.8 · 1.5" writes three stories side by side with the same seed |
 
 Every page has a "How to read this" box below the main panel that explains it in plain English.
 All browser tabs share one model and take turns using it.
@@ -86,7 +112,8 @@ src/NoMagic/
   Gpt2.Block.cs         Mlp, GELU, LayerNorm
   Gpt2.Math.cs          Dot (loop + SIMD), Linear, Add, Softmax
   Gpt2.Load.cs          weight loading: Conv1D transpose, packed QKV split
-  Sampler.cs            temperature sampling and top-k
+  Gpt2.KvCache.cs       the KV cache: Forward for new tokens only, and CachedForward for generation loops
+  Sampler.cs            temperature, top-p, repetition penalty, and top-k
 src/NoMagic.Cli/        the live demo and the slide-number commands
 src/NoMagic.Visualizer/ Blazor Server app: attention heatmap, next-word guesses, temperature slider
 tests/NoMagic.Tests/    tokenizer tests and the logits-vs-Python check
@@ -99,6 +126,7 @@ docs/numbers.md         every number the slides use, with the command that produ
 
 ```bash
 python3 -m venv tools/.venv && tools/.venv/bin/pip install torch transformers
-tools/.venv/bin/python tools/reference.py   # writes tests/NoMagic.Tests/reference-logits.json
+tools/.venv/bin/python tools/reference.py          # writes tests/NoMagic.Tests/reference-logits.json
+tools/.venv/bin/python tools/reference.py medium   # and reference-logits-medium.json, from weights/gpt2-medium/
 dotnet test -c Release
 ```

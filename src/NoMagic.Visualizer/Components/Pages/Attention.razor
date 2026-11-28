@@ -101,13 +101,13 @@
         <li><span class="swatch future"></span> dashed cells are the future. GPT-2 is <strong>causal</strong>: a token can only look at itself and the words before it, so the grid is a triangle.</li>
     </ul>
     <h3>Layer and head</h3>
-    <p>GPT-2 has 12 layers, each with 12 heads: 144 attention patterns in total. Each head learned to look for something different
+    <p>GPT-2 small has 12 layers, each with 12 heads: 144 attention patterns in total (medium has 24 layers of 16 heads: 384). Each head learned to look for something different
        (the previous word, the subject, matching quotes…). Pick a layer and head to see its pattern.</p>
     <h3>The bars on the right</h3>
     <p>The selected row as bars, easier to read from the back of the room. <strong>Click any word on the left</strong> of the grid to pick its row.</p>
     <h3>Find heads</h3>
     <p>Type a word in <strong>from</strong> (the one doing the looking) and <strong>to</strong> (the one it should find), then press
-       <strong>Find heads</strong>. It ranks all 144 heads and jumps to the best one. Click another result to compare.</p>
+       <strong>Find heads</strong>. It ranks every head and jumps to the best one. Click another result to compare.</p>
     <h3>Try this</h3>
     <ol>
         <li>Press <strong>Find heads</strong> with <code>it</code> → <code>animal</code>: layer 4, head 3 puts about 85% of "it" on "animal".</li>
@@ -129,7 +129,7 @@
 
     protected override Task OnInitializedAsync() => RunAsync();
 
-    /// <summary>One forward pass records all 144 heads, so switching layer or head afterwards is instant.</summary>
+    /// <summary>One forward pass records every head, so switching layer or head afterwards is instant.</summary>
     private async Task RunAsync()
     {
         if (busy || string.IsNullOrWhiteSpace(text)) return;

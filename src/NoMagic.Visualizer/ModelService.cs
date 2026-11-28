@@ -8,37 +8,63 @@ namespace NoMagic.Visualizer;
 /// The one GPT-2 the whole app shares. It's the same model the CLI runs, in the same process.
 /// Gpt2 is not thread-safe (OnAttention is a plain property), and every browser tab is its own
 /// Blazor circuit, so each call takes a one-at-a-time lock and runs off the UI thread.
+/// Small is loaded at startup (or medium with `--model medium`). The header can switch between them;
+/// each size is loaded the first time it's picked and then kept in memory.
 /// </summary>
 public sealed class ModelService
 {
-    private readonly Task<(Gpt2 Model, Tokenizer Tokenizer)> _loading;
+    public static readonly string[] Sizes = ["small", "medium"];
+
+    private readonly Dictionary<string, Task<(Gpt2 Model, Tokenizer Tokenizer)>> _models = [];
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
-    /// <summary>Starts loading the weights in the background (about 1 or 2 seconds).</summary>
-    public ModelService() : this(Task.Run(() =>
-    {
-        var weights = WeightsFolder.FindOrThrow();
-        return (Gpt2.Load(weights), Tokenizer.Load(weights));
-    }))
-    { }
+    public ModelService(IConfiguration configuration) => Use(configuration["model"] ?? "small");
 
-    private ModelService(Task<(Gpt2, Tokenizer)> loading) => _loading = loading;
+    private ModelService(Gpt2 model, Tokenizer tokenizer)
+    {
+        Size = "small";
+        _models[Size] = Task.FromResult((model, tokenizer));
+    }
 
     /// <summary>For tests: wrap a model that is already loaded.</summary>
-    public static ModelService From(Gpt2 model, Tokenizer tokenizer) => new(Task.FromResult((model, tokenizer)));
+    public static ModelService From(Gpt2 model, Tokenizer tokenizer) => new(model, tokenizer);
+
+    /// <summary>The model every page uses now: "small" (124M) or "medium" (355M).</summary>
+    public string Size { get; private set; } = "small";
+
+    /// <summary>Is this size downloaded? (tools/download-weights.sh medium)</summary>
+    public static bool IsDownloaded(string size) => WeightsFolder.Find(size) is { IsComplete: true };
+
+    /// <summary>Switches every page to another size, loading it in the background the first time (about 1 to 3 seconds).</summary>
+    public void Use(string size)
+    {
+        if (!Sizes.Contains(size)) throw new ArgumentException($"Unknown model '{size}'. Use: {string.Join(", ", Sizes)}");
+        Size = size;
+        if (!_models.ContainsKey(size))
+            _models[size] = Task.Run(() =>
+            {
+                var weights = WeightsFolder.FindOrThrow(size);
+                return (Gpt2.Load(weights), Tokenizer.Load(weights));
+            });
+    }
+
+    private Task<(Gpt2 Model, Tokenizer Tokenizer)> Loading => _models[Size];
 
     /// <summary>Completes when the weights are in memory (or faults if they aren't on disk).</summary>
-    public Task Ready => _loading;
+    public Task Ready => Loading;
 
-    public bool IsLoaded => _loading.IsCompletedSuccessfully;
+    public bool IsLoaded => Loading.IsCompletedSuccessfully;
+
+    /// <summary>The loaded model's shape (768 numbers per token for small, 1,024 for medium).</summary>
+    public Gpt2Config Config => IsLoaded ? Loading.Result.Model.Config : Gpt2Config.Small;
 
     /// <summary>Why loading failed, in one line, or null if it didn't (yet).</summary>
-    public string? LoadError => _loading.IsFaulted ? _loading.Exception!.GetBaseException().Message : null;
+    public string? LoadError => Loading.IsFaulted ? Loading.Exception!.GetBaseException().Message : null;
 
     /// <summary>Runs one model call: waits for our turn, then does the work on a background thread.</summary>
     private async Task<T> Run<T>(Func<Gpt2, Tokenizer, T> work, CancellationToken cancel = default)
     {
-        var (model, tokenizer) = await _loading;
+        var (model, tokenizer) = await Loading;
         await _oneAtATime.WaitAsync(cancel);
         try { return await Task.Run(() => work(model, tokenizer), cancel); }
         finally { _oneAtATime.Release(); }
@@ -75,22 +101,19 @@ public sealed class ModelService
 
     /// <summary>
     /// Live generation, one token at a time: predict, pick, append, hand the new text to the page.
-    /// The same loop as the CLI's Generator, but it streams to a web page instead of the console.
+    /// The same loop as the CLI's Generator, with the same KV cache, but it streams to a web page.
     /// Each token takes the lock on its own, so two tabs generating at once take turns.
     /// </summary>
     public async IAsyncEnumerable<string> GenerateAsync(
-        string prompt, float temperature, int seed, int count, [EnumeratorCancellation] CancellationToken cancel = default)
+        string prompt, SamplingSettings sampling, int seed, int count, [EnumeratorCancellation] CancellationToken cancel = default)
     {
-        var (model, tokenizer) = await _loading;
+        var (model, tokenizer) = await Loading;
         var tokens = tokenizer.Encode(prompt);
-        var rng = new Random(seed); // same seed + same temperature = same story
+        var cached = new CachedForward(model); // only the new token runs through the model each step
+        var rng = new Random(seed);            // same seed + same settings = same story
         for (int i = 0; i < count; i++)
         {
-            int next = await Run((m, _) =>
-            {
-                var context = tokens.TakeLast(m.Config.ContextLength).ToArray(); // at most 1,024 tokens
-                return Sampler.Choose(m.Forward(context), temperature, rng);
-            }, cancel);
+            int next = await Run((_, _) => sampling.Choose(cached.Next(tokens), tokens, rng), cancel);
             tokens.Add(next);
             yield return tokenizer.Decode(next);
         }
@@ -141,10 +164,11 @@ public sealed class ModelService
         }).ToArray();
     });
 
-    private float[]? _lengths; // the length of every token's embedding, worked out once
+    private readonly Dictionary<Gpt2, float[]> _lengths = []; // every token's embedding length, once per model
 
-    private float[] EmbeddingLengths(Gpt2 model) => _lengths ??= Enumerable.Range(0, model.Config.VocabSize)
-        .Select(t => MathF.Sqrt(TensorPrimitives.Dot(model.TokenEmbedding(t), model.TokenEmbedding(t)))).ToArray();
+    private float[] EmbeddingLengths(Gpt2 model) => _lengths.TryGetValue(model, out var lengths) ? lengths
+        : _lengths[model] = Enumerable.Range(0, model.Config.VocabSize)
+            .Select(t => MathF.Sqrt(TensorPrimitives.Dot(model.TokenEmbedding(t), model.TokenEmbedding(t)))).ToArray();
 }
 
 /// <summary>One token's three embedding vectors: what it is, where it is, and the sum the blocks receive.</summary>

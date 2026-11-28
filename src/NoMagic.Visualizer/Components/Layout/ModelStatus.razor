@@ -6,14 +6,14 @@
     <section class="panel status error">
         <h1>Couldn't load GPT-2</h1>
         <p>@error</p>
-        <p class="hint">Run <code>tools/download-weights.sh</code>, or set <code>NOMAGIC_WEIGHTS</code>, then restart.</p>
+        <p class="hint">Run <code>tools/download-weights.sh @(Model.Size == "small" ? "" : Model.Size)</code>, or set <code>NOMAGIC_WEIGHTS</code>, then restart.</p>
     </section>
 }
 else if (!Model.IsLoaded)
 {
     <section class="panel status">
         <h1>Loading weights…</h1>
-        <p class="hint">124 million numbers from <code>model.safetensors</code>.</p>
+        <p class="hint">GPT-2 @Model.Size: @(Model.Size == "small" ? "124" : "355") million numbers from <code>model.safetensors</code>.</p>
     </section>
 }
 else
