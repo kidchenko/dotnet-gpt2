@@ -9,32 +9,12 @@
     The same model, the same prompt. Only the temperature changes how the next token is picked from the probabilities.
 </p>
 
-<Explain>
-    <h3>What temperature does</h3>
-    <p>Before picking, every score is divided by the temperature, and then it becomes a probability.</p>
-    <ul>
-        <li><strong>Low (0.1–0.4), boring:</strong> the top guess wins almost every time. Safe and repetitive, and it often loops.</li>
-        <li><strong>Around 0.8, creative:</strong> mostly sensible, with some surprises. A good default.</li>
-        <li><strong>High (1.3–2.0), chaotic:</strong> unlikely tokens get real chances. Word salad.</li>
-    </ul>
-    <h3>How to use it</h3>
-    <ol>
-        <li>Type a prompt, set the <strong>temperature</strong> and the number of <strong>tokens</strong>, and press <strong>Generate</strong>.</li>
-        <li>The text appears one token at a time, as fast as the model produces them (about 10 per second).</li>
-        <li><strong>Stop</strong> ends it early.</li>
-    </ol>
-    <h3>The seed</h3>
-    <p>Picking a token is a weighted dice roll. The <strong>seed</strong> fixes the dice, so the same seed, prompt and temperature give
-       the same text every time. Change the seed to roll again.</p>
-    <h3>Try this</h3>
-    <p>Keep the seed fixed and run the same prompt at 0.2, 0.8 and 1.5. That's the three cards on the slide.</p>
-</Explain>
-
-<form class="controls" @onsubmit="GenerateAsync">
+<form class="controls" @onsubmit="GenerateOneAsync">
     <input class="wide" @bind="prompt" aria-label="Prompt" />
     @if (stop is null)
     {
         <button type="submit">Generate</button>
+        <button type="button" class="secondary" @onclick="CompareAsync">Compare 0.2 · 0.8 · 1.5</button>
     }
     else
     {
@@ -46,45 +26,103 @@
     <label class="slider">temperature
         <input type="range" min="0.1" max="2.0" step="0.1" @bind="temperature" @bind:event="oninput" />
         <strong>@temperature.ToString("0.0")</strong>
-        <span class="hint">@Mood(temperature)</span>
+        <span class="mood">@Mood(temperature)</span>
     </label>
     <label>seed <input type="number" @bind="seed" /></label>
     <label>tokens <input type="number" min="1" max="200" @bind="count" /></label>
 </div>
 
-<section class="panel output">
-    <span class="prompt">@shownPrompt</span><span>@output</span>@if (stop is not null) { <span class="cursor">▌</span> }
-</section>
+@* One story, or three side by side: same prompt, same seed, three temperatures. *@
+<div class="@(runs.Length > 1 ? "runs compare" : "runs")">
+    @foreach (var run in runs)
+    {
+        <section class="panel output">
+            @if (runs.Length > 1)
+            {
+                <p class="run-title">@run.Temperature.ToString("0.0") · <strong>@Mood(run.Temperature)</strong></p>
+            }
+            <span class="prompt">@shownPrompt</span><span>@run.Text</span>@if (stop is not null && !run.Done) { <span class="cursor">▌</span> }
+        </section>
+    }
+</div>
+
+<Explain>
+    <h3>What temperature does</h3>
+    <p>Before picking, every score is divided by the temperature, and then it becomes a probability.</p>
+    <ul>
+        <li><strong>Low (0.1–0.4), boring:</strong> the top guess wins almost every time. Safe and repetitive, and it often loops.</li>
+        <li><strong>Around 0.8, creative:</strong> mostly sensible, with some surprises. A good default.</li>
+        <li><strong>High (1.3–2.0), chaotic:</strong> unlikely tokens get real chances. Word salad.</li>
+    </ul>
+    <h3>How to use it</h3>
+    <ol>
+        <li>Type a prompt, set the <strong>temperature</strong> and the number of <strong>tokens</strong>, and press <strong>Generate</strong>.
+            The text appears one token at a time, about 10 per second.</li>
+        <li><strong>Compare 0.2 · 0.8 · 1.5</strong> runs three stories side by side, with the same prompt and seed. Only the temperature
+            differs, so any difference you see is the temperature's doing. The three share the model, so each runs at about a third of the speed.</li>
+        <li><strong>Stop</strong> ends it early.</li>
+    </ol>
+    <h3>The seed</h3>
+    <p>Picking a token is a weighted dice roll. The <strong>seed</strong> fixes the dice, so the same seed, prompt and temperature give
+       the same text every time. Change the seed to roll again.</p>
+</Explain>
 
 @code {
+    /// <summary>One story being written: its temperature and the text so far.</summary>
+    private sealed class Run(float temperature)
+    {
+        public float Temperature { get; } = temperature;
+        public string Text { get; set; } = "";
+        public bool Done { get; set; }
+    }
+
+    private static readonly float[] CompareTemperatures = [0.2f, 0.8f, 1.5f];
+
     private string prompt = "The meaning of life is";
     private float temperature = 0.8f;
     private int seed = 1, count = 40;
-    private string shownPrompt = "", output = "";
+    private string shownPrompt = "";
+    private Run[] runs = [new(0.8f)];
     private CancellationTokenSource? stop; // not null while generating
 
-    /// <summary>
-    /// Each new token arrives as soon as the model picks it, and we re-render right away,
-    /// so the text streams in the browser the same way it streams in the terminal.
-    /// </summary>
-    private async Task GenerateAsync()
+    private Task GenerateOneAsync() => StartAsync([temperature]);
+
+    private Task CompareAsync() => StartAsync(CompareTemperatures);
+
+    /// <summary>Starts one story per temperature and waits until they have all finished (or Stop is pressed).</summary>
+    private async Task StartAsync(float[] temperatures)
     {
         if (stop is not null) return;
         stop = new CancellationTokenSource();
-        (shownPrompt, output) = (prompt, "");
-        try
-        {
-            await foreach (var piece in Model.GenerateAsync(prompt, temperature, seed, Math.Clamp(count, 1, 200), stop.Token))
-            {
-                output += piece;
-                await InvokeAsync(StateHasChanged); // draw this token now, not when the loop ends
-            }
-        }
+        shownPrompt = prompt;
+        runs = temperatures.Select(t => new Run(t)).ToArray();
+        try { await Task.WhenAll(runs.Select(run => WriteAsync(run, stop.Token))); }
         catch (OperationCanceledException) { /* Stop was pressed, or the tab was closed */ }
         finally
         {
             stop.Dispose();
             stop = null;
+        }
+    }
+
+    /// <summary>
+    /// Each new token arrives as soon as the model picks it, and we re-render right away,
+    /// so the text streams in the browser the same way it streams in the terminal.
+    /// </summary>
+    private async Task WriteAsync(Run run, CancellationToken cancel)
+    {
+        try
+        {
+            await foreach (var piece in Model.GenerateAsync(prompt, run.Temperature, seed, Math.Clamp(count, 1, 200), cancel))
+            {
+                run.Text += piece;
+                await InvokeAsync(StateHasChanged); // draw this token now, not when the loop ends
+            }
+        }
+        finally
+        {
+            run.Done = true;
+            await InvokeAsync(StateHasChanged);
         }
     }
 

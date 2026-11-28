@@ -5,8 +5,41 @@
 
 <h1>Guess the next word</h1>
 <p class="lede">
-    This is the whole output of GPT-2: one probability for every one of its 50,257 tokens. These are the top few.
+    This is the whole output of GPT-2: one probability for every one of its 50,257 tokens. Pick one, append it, guess again:
+    that loop is all text generation is.
 </p>
+
+<form class="controls" @onsubmit="StartOverAsync">
+    <input class="wide" @bind="start" aria-label="Text" />
+    <label>top <input type="number" min="1" max="50" @bind="k" /></label>
+    <button type="submit" disabled="@busy">Guess</button>
+</form>
+
+@if (guesses is not null)
+{
+    <section class="panel">
+        @* The text so far: what you typed, then every token picked since, highlighted. *@
+        <p class="story">
+            <span class="prompt">@start</span>@foreach (var piece in picked) {<mark>@piece</mark>}<span class="cursor">▌</span>
+        </p>
+
+        <div class="controls loop">
+            <button type="button" disabled="@busy" @onclick="() => PickAsync(guesses[0].Text)">Take the top guess →</button>
+            <button type="button" class="secondary" disabled="@(busy || picked.Count == 0)" @onclick="UndoAsync">Undo</button>
+            <span class="hint">step @picked.Count · click any guess to append it</span>
+        </div>
+
+        @foreach (var guess in guesses)
+        {
+            <button type="button" class="bar-row pick" disabled="@busy" @onclick="() => PickAsync(guess.Text)"
+                    title="Append @Show(guess.Text) and guess again">
+                <span class="label">@Show(guess.Text)</span>
+                <span class="bar"><span style="width: @Percent(guess.Probability / guesses[0].Probability)"></span></span>
+                <span class="value">@guess.Probability.ToString("P1")</span>
+            </button>
+        }
+    </section>
+}
 
 <Explain>
     <h3>What you're seeing</h3>
@@ -15,57 +48,58 @@
         <li>Bars are drawn <strong>relative to the top guess</strong>, so small ones stay visible on a projector. The percentage is the real probability.</li>
         <li>The quotes show spaces: <code>' floor'</code> starts with a space, because GPT-2 glues the space to the word after it.</li>
     </ul>
-    <h3>How to use it</h3>
-    <p>Type any text, choose how many guesses to show (<strong>top</strong>), and press <strong>Guess</strong>.
-       The model reads all your text once and scores what comes next.</p>
+    <h3>Run the loop by hand</h3>
+    <ol>
+        <li>Type any text and press <strong>Guess</strong>.</li>
+        <li><strong>Click any guess</strong> to append it (highlighted in the text), or press <strong>Take the top guess</strong>.
+            The model reads the longer text and guesses again.</li>
+        <li><strong>Undo</strong> takes the last token back. Press <strong>Guess</strong> again to start over from the box.</li>
+    </ol>
+    <p>Always taking the top guess is "temperature 0". Picking at random by these probabilities is what the
+       <a href="generate">Temperature</a> page does, about 10 times a second.</p>
     <h3>Try this</h3>
     <ol>
         <li><code>The cat sat on the</code>: floor, bed, couch… and no single answer gets more than about 8%. The model is unsure.</li>
         <li><code>One, two, three, four,</code>: " five" at about 74%. When the pattern is obvious, one guess dominates.</li>
-        <li>Add a space at the end of <code>The cat sat on the </code> and the guesses turn into word endings like <code>urn</code>. A trailing space is its own token, so the model expects the rest of a word next.</li>
+        <li>Take the top guess five times from <code>The cat sat on the</code> and compare with the slide.</li>
     </ol>
-    <p>Generating text is just this, repeated: pick one of these tokens, append it, guess again (see <a href="generate">Temperature</a>).</p>
 </Explain>
 
-<form class="controls" @onsubmit="GuessAsync">
-    <input class="wide" @bind="text" aria-label="Text" />
-    <label>top <input type="number" min="1" max="50" @bind="k" /></label>
-    <button type="submit" disabled="@busy">Guess</button>
-</form>
-
-@if (guesses is not null)
-{
-    <section class="panel">
-        <p class="prompt">“@shownText” →</p>
-        @foreach (var guess in guesses)
-        {
-            <div class="bar-row">
-                <span class="label">@Show(guess.Text)</span>
-                <span class="bar"><span style="width: @Percent(guess.Probability / guesses[0].Probability)"></span></span>
-                <span class="value">@guess.Probability.ToString("P1")</span>
-            </div>
-        }
-    </section>
-}
-
 @code {
-    private string text = "The cat sat on the";
-    private string shownText = "";
+    private string start = "The cat sat on the";
+    private readonly List<string> picked = []; // tokens appended by clicking, in order
     private int k = 10;
     private bool busy;
     private Guess[]? guesses;
 
-    protected override Task OnInitializedAsync() => GuessAsync();
+    protected override Task OnInitializedAsync() => StartOverAsync();
+
+    /// <summary>Guess from the text box, forgetting any tokens picked so far.</summary>
+    private Task StartOverAsync()
+    {
+        picked.Clear();
+        return GuessAsync();
+    }
+
+    /// <summary>One turn of the loop: append the chosen token, then guess the one after it.</summary>
+    private Task PickAsync(string piece)
+    {
+        picked.Add(piece);
+        return GuessAsync();
+    }
+
+    private Task UndoAsync()
+    {
+        if (picked.Count > 0) picked.RemoveAt(picked.Count - 1);
+        return GuessAsync();
+    }
 
     private async Task GuessAsync()
     {
+        string text = start + string.Concat(picked);
         if (busy || string.IsNullOrWhiteSpace(text)) return;
         busy = true;
-        try
-        {
-            guesses = await Model.TopKAsync(text, Math.Clamp(k, 1, 50));
-            shownText = text;
-        }
+        try { guesses = await Model.TopKAsync(text, Math.Clamp(k, 1, 50)); }
         finally { busy = false; }
     }
 

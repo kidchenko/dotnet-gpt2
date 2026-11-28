@@ -43,7 +43,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--focu
 .top nav a.active { color: var(--accent); text-decoration: underline; text-underline-offset: 6px; }
 
 /* Forms */
-.controls { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.controls { display: flex; align-items: center; gap: 1rem 1.5rem; flex-wrap: wrap; margin: 0 0 1rem; }
 .controls label { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); }
 .spacer { flex: 1; }
 input, select, button { font: inherit; color: var(--text); }
@@ -89,19 +89,23 @@ button.stop { background: #ff5c5c; }
 .prompt { color: var(--muted); }
 
 /* Attention heatmap: a CSS grid, each cell is the accent colour at opacity = weight */
-.attention { display: grid; grid-template-columns: auto minmax(16em, 1fr); gap: 1.5rem; align-items: start; }
+.attention { display: grid; grid-template-columns: auto minmax(20em, 1fr); gap: 1.5rem; align-items: start; }
 @media (max-width: 1300px) { .attention { grid-template-columns: 1fr; } }
-.heatmap { display: grid; gap: 3px; overflow-x: auto; padding-bottom: 0.5rem; }
+/* Cell size: as big as possible (up to 2.6em) while every row still fits on a 1080p screen. */
+.heatmap {
+    --cell: clamp(28px, calc((100vh - 440px) / var(--rows)), 3em);
+    display: grid; gap: 3px; overflow-x: auto; padding-bottom: 0.5rem;
+}
 .heatmap .column-label {
     writing-mode: vertical-rl; transform: rotate(180deg); text-align: left;
-    padding: 0.2rem 0; color: var(--muted); white-space: nowrap;
+    padding: 0.2rem 0; color: var(--muted); white-space: nowrap; font-size: 0.8em; line-height: var(--cell);
 }
 .heatmap .row-label {
     background: none; color: var(--muted); font-weight: 400; text-align: right;
-    padding: 0 0.5rem; border-radius: 6px; white-space: nowrap;
+    padding: 0 0.5rem; border-radius: 6px; white-space: nowrap; font-size: 0.8em; height: var(--cell);
 }
 .heatmap .row-label.picked { background: var(--accent); color: var(--accent-text); font-weight: 700; }
-.heatmap .cell { aspect-ratio: 1; background: var(--accent); border-radius: 3px; cursor: pointer; }
+.heatmap .cell { width: var(--cell); height: var(--cell); background: var(--accent); border-radius: 3px; cursor: pointer; }
 .heatmap .cell.future { background: transparent; outline: 1px dashed var(--line); outline-offset: -1px; cursor: default; }
 
 .heads { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
@@ -139,3 +143,28 @@ button.head.picked { border-color: var(--accent); color: var(--accent); }
 .swatch { display: inline-block; width: 1em; height: 1em; border-radius: 3px; vertical-align: -0.15em; background: var(--accent); }
 .swatch.dim { opacity: 0.15; }
 .swatch.future { background: transparent; outline: 1px dashed var(--muted); outline-offset: -1px; }
+
+/* The selected row in the attention page, as bars: narrower label and value columns so the bar has room */
+.row-bars .bar-row { grid-template-columns: 6em 1fr 4em; gap: 0.5rem; }
+
+/* Secondary buttons and the slider's mood word */
+button.secondary { background: var(--panel); color: var(--text); border: 2px solid var(--line); font-weight: 400; }
+button.secondary:hover:not(:disabled) { border-color: var(--accent); }
+.mood { color: var(--muted); min-width: 4.5em; }
+
+/* Next word: the text so far, and guesses you can click to append */
+.story { font-size: 1.15rem; margin: 0 0 0.75rem; white-space: pre-wrap; }
+.story mark { background: none; color: var(--accent); font-weight: 700; }
+.loop { margin: 0 0 0.75rem; }
+button.bar-row.pick {
+    width: 100%; background: none; color: var(--text); font-weight: 400; text-align: left;
+    padding: 0.1rem 0.4rem; border-radius: 6px; border: 2px solid transparent;
+}
+button.bar-row.pick:hover:not(:disabled) { border-color: var(--accent); }
+
+/* Temperature: one story, or three side by side */
+.runs.compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+@media (max-width: 1300px) { .runs.compare { grid-template-columns: 1fr; } }
+.runs.compare .output { font-size: 1rem; }
+.run-title { margin: 0 0 0.5rem; color: var(--muted); }
+.run-title strong { color: var(--accent); }

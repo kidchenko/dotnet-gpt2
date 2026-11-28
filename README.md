@@ -39,11 +39,12 @@ dotnet run -c Release --project src/NoMagic.Visualizer   # then open http://loca
 | Page | What it shows |
 |---|---|
 | `/attention` | Token × token heatmap for any layer and head (0–11). Click a row to see that token's weights as bars. "Find heads" ranks all 144 heads by how much `from` looks at `to` (try `it` → `animal`: layer 4, head 3). |
-| `/next-word` | The top-k next-token guesses with their probabilities (`The cat sat on the`) |
-| `/generate` | Live generation, streamed token by token, with a temperature slider (0.1–2.0) and a seed |
+| `/next-word` | The top-k next-token guesses with their probabilities (`The cat sat on the`). Click a guess, or "Take the top guess", to append it and guess again: the generation loop, one step at a time |
+| `/generate` | Live generation, streamed token by token, with a temperature slider (0.1–2.0) and a seed. "Compare 0.2 · 0.8 · 1.5" writes three stories side by side with the same seed |
 
 The weights load once at startup (a second or two; the page says "Loading weights…" meanwhile) and every
-browser tab shares that one model, one request at a time.
+browser tab shares that one model, one request at a time. Every page has a "How to read this" box
+below the main panel that explains it in plain English.
 
 ## Where things are
 

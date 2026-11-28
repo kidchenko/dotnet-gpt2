@@ -4,34 +4,8 @@
 <PageTitle>Attention · No Magic</PageTitle>
 
 <h1>Who is <em>it</em> looking at?</h1>
-<p class="lede">
-    Attention is how a token gathers context from the tokens before it. Here you see one head's choices:
-    for every word, how it splits 100% of its attention across the words to its left.
-</p>
+<p class="lede">Each row is a word; the bright cells are the earlier words it pays attention to (each row adds up to 100%).</p>
 
-<Explain>
-    <h3>The grid</h3>
-    <ul>
-        <li><strong>Each row</strong> is a token doing the looking. <strong>Each column</strong> is a token being looked at.</li>
-        <li><span class="swatch"></span> bright = a lot of attention, <span class="swatch dim"></span> faint = almost none. Every row adds up to 100%. Hover a cell for the exact number.</li>
-        <li><span class="swatch future"></span> dashed cells are the future. GPT-2 is <strong>causal</strong>: a token can only look at itself and the words before it, so the grid is a triangle.</li>
-    </ul>
-    <h3>Layer and head</h3>
-    <p>GPT-2 has 12 layers, each with 12 heads: 144 attention patterns in total. Each head learned to look for something different
-       (the previous word, the subject, matching quotes…). Pick a layer and head to see its pattern.</p>
-    <h3>The bars on the right</h3>
-    <p>The selected row as bars, easier to read from the back of the room. <strong>Click any word on the left</strong> of the grid to pick its row.</p>
-    <h3>Find heads</h3>
-    <p>Type a word in <strong>from</strong> (the one doing the looking) and <strong>to</strong> (the one it should find), then press
-       <strong>Find heads</strong>. It ranks all 144 heads and jumps to the best one. Click another result to compare.</p>
-    <h3>Try this</h3>
-    <ol>
-        <li>Press <strong>Find heads</strong> with <code>it</code> → <code>animal</code>: layer 4, head 3 puts about 85% of "it" on "animal".</li>
-        <li>Change "tired" to "wide" and press <strong>Run</strong>. A human now reads "it" as the street, but layer 4, head 3 still puts about 85% on "animal": this head follows sentence structure, not meaning. Heads are clues, not the full understanding.</li>
-        <li>Flip through other heads: many just look at the first token, or at the previous word.</li>
-    </ol>
-    <p>The words must be single tokens. If a word is split into pieces, the page lists the pieces it found.</p>
-</Explain>
 
 <form class="controls" @onsubmit="RunAsync">
     <input class="wide" @bind="text" aria-label="Sentence" />
@@ -75,7 +49,7 @@
 
     <div class="attention">
         @* The heatmap: row = the token doing the looking, column = the token being looked at. *@
-        <div class="heatmap" style="grid-template-columns: auto repeat(@maps.Tokens.Length, 2.6em)">
+        <div class="heatmap" style="--rows: @maps.Tokens.Length; grid-template-columns: auto repeat(@maps.Tokens.Length, var(--cell))">
             <span></span>
             @foreach (var token in maps.Tokens) { <span class="column-label">@token.Trim()</span> }
 
@@ -104,7 +78,7 @@
         </div>
 
         @* One row as bars: where does the selected token look? *@
-        <section class="panel">
+        <section class="panel row-bars">
             <p>Layer @layer, head @head: where does “@maps.Tokens[selected].Trim()” look?</p>
             @{ var weights = maps.Row(layer, head, selected); }
             @for (int j = 0; j < weights.Length; j++)
@@ -118,6 +92,30 @@
         </section>
     </div>
 }
+
+<Explain>
+    <h3>The grid</h3>
+    <ul>
+        <li><strong>Each row</strong> is a token doing the looking. <strong>Each column</strong> is a token being looked at.</li>
+        <li><span class="swatch"></span> bright = a lot of attention, <span class="swatch dim"></span> faint = almost none. Every row adds up to 100%. Hover a cell for the exact number.</li>
+        <li><span class="swatch future"></span> dashed cells are the future. GPT-2 is <strong>causal</strong>: a token can only look at itself and the words before it, so the grid is a triangle.</li>
+    </ul>
+    <h3>Layer and head</h3>
+    <p>GPT-2 has 12 layers, each with 12 heads: 144 attention patterns in total. Each head learned to look for something different
+       (the previous word, the subject, matching quotes…). Pick a layer and head to see its pattern.</p>
+    <h3>The bars on the right</h3>
+    <p>The selected row as bars, easier to read from the back of the room. <strong>Click any word on the left</strong> of the grid to pick its row.</p>
+    <h3>Find heads</h3>
+    <p>Type a word in <strong>from</strong> (the one doing the looking) and <strong>to</strong> (the one it should find), then press
+       <strong>Find heads</strong>. It ranks all 144 heads and jumps to the best one. Click another result to compare.</p>
+    <h3>Try this</h3>
+    <ol>
+        <li>Press <strong>Find heads</strong> with <code>it</code> → <code>animal</code>: layer 4, head 3 puts about 85% of "it" on "animal".</li>
+        <li>Change "tired" to "wide" and press <strong>Run</strong>. A human now reads "it" as the street, but layer 4, head 3 still puts about 85% on "animal": this head follows sentence structure, not meaning. Heads are clues, not the full understanding.</li>
+        <li>Flip through other heads: many just look at the first token, or at the previous word.</li>
+    </ol>
+    <p>The words must be single tokens. If a word is split into pieces, the page lists the pieces it found.</p>
+</Explain>
 
 @code {
     private string text = "The animal didn't cross the street because it was too tired.";
