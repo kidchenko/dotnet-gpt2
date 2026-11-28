@@ -49,4 +49,27 @@ public class VisualizerTests(ModelFixture fixture, ITestOutputHelper output) : I
         Assert.Equal(5, first.Count);
         Assert.Equal(first, await Run());
     }
+
+    [WeightsFact]
+    public async Task Embeddings_AreWhatPlusWhere_AndSimilarWordsAreNeighbours()
+    {
+        var tokens = await Service.EmbedAsync("The cat sat");
+        Assert.Equal([464, 3797, 3332], tokens.Select(t => t.Id));
+        var cat = tokens[1];
+        Assert.Equal(768, cat.Sum.Length);
+        Assert.Equal(cat.What[5] + cat.Where[5], cat.Sum[5]); // what + where, the first line of Forward
+
+        int Id(string word) => fixture.Tokenizer.Encode(word)[0];
+        var nearCat = await Service.NearestAsync(Id(" cat"), 10);
+        var nearBangkok = await Service.NearestAsync(Id(" Bangkok"), 3);
+        output.WriteLine(string.Join(", ", nearCat.Select(n => $"'{n.Text}' {n.Similarity:F2}")));
+        output.WriteLine(string.Join(", ", nearBangkok.Select(n => $"'{n.Text}' {n.Similarity:F2}")));
+
+        Assert.Contains(nearCat, n => n.Text == " dog");
+        Assert.Contains(nearCat, n => n.Text == " kitten");
+        Assert.Equal(" Thailand", nearBangkok[0].Text);
+
+        var compare = await Service.CompareAsync(Id(" cat"), ["dog", "democracy"]);
+        Assert.True(compare[0].Similarity > compare[1].Similarity); // a cat is more like a dog than like democracy
+    }
 }

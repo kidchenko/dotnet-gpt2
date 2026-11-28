@@ -29,7 +29,7 @@ Requires the .NET 11 SDK (see `global.json`).
 
 ## The visualizer
 
-A Blazor Server app with three pages: the attention heatmap, the next-word guesses, and generation with a
+A Blazor Server app with four pages: token embeddings, the attention heatmap, the next-word guesses, and generation with a
 temperature slider. It runs the same `NoMagic` model in the same process (no API, no JavaScript charting library).
 
 ### Run it
@@ -55,6 +55,7 @@ Use `-c Release`: a Debug build works, but generation is a lot slower.
 
 | Page | What it shows |
 |---|---|
+| `/embeddings` | Every token as 768 numbers: what it is (`tokenEmbeddings`) + where it is (`positionEmbeddings`) = what block 0 receives, drawn as grids. Next to them, the tokens with the most similar numbers (`' Bangkok'` → `' Thailand'`) and a compare box |
 | `/attention` | Token × token heatmap for any layer and head (0–11). Click a row to see that token's weights as bars. "Find heads" ranks all 144 heads by how much `from` looks at `to` (try `it` → `animal`: layer 4, head 3). |
 | `/next-word` | The top-k next-token guesses with their probabilities (`The cat sat on the`). Click a guess, or "Take the top guess", to append it and guess again: the generation loop, one step at a time |
 | `/generate` | Live generation, streamed token by token, with a temperature slider (0.1–2.0) and a seed. "Compare 0.2 · 0.8 · 1.5" writes three stories side by side with the same seed |

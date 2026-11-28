@@ -1,0 +1,191 @@
+@page "/embeddings"
+@inject ModelService Model
+
+<PageTitle>Embeddings · No Magic</PageTitle>
+
+<h1>A word is <em>768 numbers</em></h1>
+<p class="lede">
+    Before any attention happens, every token is swapped for 768 numbers: what the token is, plus where it sits.
+    Nobody wrote these numbers. GPT-2 learned them, and words used in similar places ended up with similar numbers.
+</p>
+
+<form class="controls" @onsubmit="RunAsync">
+    <input class="wide" @bind="text" aria-label="Text" />
+    <button type="submit" disabled="@busy">Show</button>
+</form>
+
+@if (tokens is { Length: > 0 })
+{
+    var token = tokens[selected];
+
+    @* Every token in the text: click one to look inside it. *@
+    <div class="chips">
+        @foreach (var chip in tokens)
+        {
+            <button type="button" class="@(chip.Position == selected ? "chip picked" : "chip")" @onclick="() => SelectAsync(chip.Position)">
+                @Show(chip.Text) <small>#@chip.Id</small>
+            </button>
+        }
+    </div>
+
+    @* The first line of Forward: token embedding + position embedding. *@
+    <section class="panel">
+        <p>The numbers block 0 receives for @Show(token.Text) (token @token.Id, at position @token.Position). Hover any square for its value.</p>
+        <div class="sum">
+            <Vector Title="@($"what: {Show(token.Text)}")" Values="token.What" Note="@($"tokenEmbeddings[{token.Id}]")" />
+            <span class="op">+</span>
+            <Vector Title="@($"where: position {token.Position}")" Values="token.Where" Note="@($"positionEmbeddings[{token.Position}]")" />
+            <span class="op">=</span>
+            <Vector Title="block 0 gets" Values="token.Sum" Note="@($"x[{token.Position}]")" />
+        </div>
+        <p class="hint legend">
+            <span class="swatch negative"></span> below zero <span class="swatch"></span> above zero · brighter = further from zero
+        </p>
+    </section>
+
+    <div class="meaning">
+        @* Meaning: which other tokens have numbers pointing the same way? *@
+        <section class="panel">
+            <p>The tokens with the most similar numbers to @Show(token.Text) (click one to look at it):</p>
+            @if (neighbours is not null)
+            {
+                @foreach (var n in neighbours)
+                {
+                    <button type="button" class="bar-row pick" disabled="@busy" @onclick="() => ExploreAsync(n.Text)"
+                            title="Look at @Show(n.Text)">
+                        <span class="label">@Show(n.Text)</span>
+                        <span class="bar"><span style="width: @Percent(n.Similarity)"></span></span>
+                        <span class="value">@n.Similarity.ToString("0.00")</span>
+                    </button>
+                }
+            }
+            <label class="hint check">
+                <input type="checkbox" checked="@hideSpellings" @onchange="ToggleSpellingsAsync" />
+                hide other spellings of the same word (@Show(" Cat"), @Show("cat"), @Show(" CAT"))
+            </label>
+        </section>
+
+        @* Compare: how close is this token to words you pick? *@
+        <section class="panel">
+            <form class="controls" @onsubmit="CompareAsync">
+                <label>compare with <input class="wide" @bind="others" /></label>
+                <button type="submit" disabled="@busy">Compare</button>
+            </form>
+            @if (compared is not null)
+            {
+                @foreach (var c in compared)
+                {
+                    <div class="bar-row">
+                        <span class="label">@Show(c.Text)</span>
+                        <span class="bar"><span style="width: @Percent(c.Similarity)"></span></span>
+                        <span class="value">@c.Similarity.ToString("0.00")</span>
+                    </div>
+                    @if (c.Pieces > 1) { <p class="hint small">@Show(c.Text) is only the first of @c.Pieces tokens for that word.</p> }
+                }
+            }
+        </section>
+    </div>
+}
+
+<Explain>
+    <h3>The squares</h3>
+    <ul>
+        <li>Each grid is one list of <strong>768 numbers</strong>, drawn as 24 rows of 32 squares, reading left to right.</li>
+        <li><span class="swatch"></span> orange is above zero, <span class="swatch negative"></span> blue is below zero. The brighter the square, the further from zero.
+            Hover a square for its exact value.</li>
+        <li>The <strong>what</strong> numbers are the same wherever the word appears. The <strong>where</strong> numbers depend only on
+            the position, so every token at position 1 gets the same ones. Block 0 receives their <strong>sum</strong>:
+            the <code>tokenEmbeddings[token] + positionEmbeddings[position]</code> line in <code>Embed</code>.</li>
+        <li>No single number means "animal" or "plural". The meaning is spread across all 768 of them.</li>
+    </ul>
+    <h3>The similarity bars</h3>
+    <ul>
+        <li><strong>Similarity</strong> compares two lists of 768 numbers: 1 means they point the same way, 0 means unrelated.
+            (It's the dot product divided by both lengths, called cosine similarity.)</li>
+        <li>It only uses the <strong>what</strong> numbers, so position doesn't matter here.</li>
+        <li>Nobody taught GPT-2 any of this. Words used in similar places got pushed to similar numbers while it learned to predict the next word.</li>
+        <li>The leading space matters: <code>' cat'</code> and <code>'cat'</code> are different tokens with different numbers.</li>
+    </ul>
+    <h3>Try this</h3>
+    <ol>
+        <li>Click <code>' cat'</code>: the closest tokens are <code>' cats'</code>, <code>' dog'</code>, <code>' kitten'</code>.</li>
+        <li>Type <code> Bangkok</code> (with the space): the closest is <code>' Thailand'</code>, then <code>' Thai'</code> and other Asian cities.</li>
+        <li>Try <code> Monday</code> (all the other days) or <code> king</code> (<code>' queen'</code>, <code>' prince'</code>, <code>' monarch'</code>).</li>
+        <li>Type <code>The cat sat on the cat</code> and compare the two <code>' cat'</code> tokens: the <strong>what</strong> grid is identical,
+            the <strong>where</strong> grid is not. That's how the model can tell them apart.</li>
+    </ol>
+</Explain>
+
+@code {
+    private string text = "The cat sat on the";
+    private string others = "dog, kitten, car, democracy";
+    private int selected;
+    private bool hideSpellings = true;
+    private bool busy;
+    private EmbeddedToken[]? tokens;
+    private Neighbour[]? neighbours, compared;
+
+    protected override Task OnInitializedAsync() => RunAsync();
+
+    private async Task RunAsync()
+    {
+        if (busy || string.IsNullOrEmpty(text)) return;
+        busy = true;
+        try
+        {
+            tokens = await Model.EmbedAsync(text);
+            selected = Array.FindIndex(tokens, t => t.Text == " cat") is int cat and >= 0 ? cat : tokens.Length - 1;
+            await LoadMeaningAsync();
+        }
+        finally { busy = false; }
+    }
+
+    private async Task SelectAsync(int index)
+    {
+        if (busy) return;
+        busy = true;
+        try { selected = index; await LoadMeaningAsync(); }
+        finally { busy = false; }
+    }
+
+    /// <summary>A neighbour was clicked: look at that token on its own.</summary>
+    private Task ExploreAsync(string piece)
+    {
+        text = piece;
+        return RunAsync();
+    }
+
+    private async Task ToggleSpellingsAsync(ChangeEventArgs e)
+    {
+        hideSpellings = e.Value is true;
+        await SelectAsync(selected);
+    }
+
+    private async Task LoadMeaningAsync()
+    {
+        if (tokens is null) return;
+        var me = tokens[selected];
+        var near = await Model.NearestAsync(me.Id, 60);
+        neighbours = near.Where(n => !hideSpellings || !SameWord(n.Text, me.Text)).Take(12).ToArray();
+        compared = await Model.CompareAsync(me.Id, Words());
+    }
+
+    private async Task CompareAsync()
+    {
+        if (busy || tokens is null) return;
+        busy = true;
+        try { compared = await Model.CompareAsync(tokens[selected].Id, Words()); }
+        finally { busy = false; }
+    }
+
+    private string[] Words() => others.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>' Cat', 'cat' and ' CAT' are the same word spelled differently.</summary>
+    private static bool SameWord(string a, string b) => a.Trim().Equals(b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Quotes, so the leading space in " cat" is visible.</summary>
+    private static string Show(string piece) => "'" + piece.Replace("\n", "\\n") + "'";
+
+    private static string Percent(float similarity) =>
+        (Math.Clamp(similarity, 0, 1) * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

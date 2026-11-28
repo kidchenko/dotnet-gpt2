@@ -1,0 +1,30 @@
+@* One embedding drawn as a grid: 768 numbers as 24 rows of 32 squares.
+   Orange is above zero, blue below, and the brighter the square, the further from zero. *@
+
+<figure class="vector">
+    <figcaption>@Title</figcaption>
+    <div class="squares">
+        @for (int i = 0; i < Values.Length; i++)
+        {
+            <span style="background: @Colour(Values[i])" title="number @i: @Values[i].ToString("0.0000")"></span>
+        }
+    </div>
+    <code class="numbers">[@string.Join(", ", Values.Take(3).Select(v => v.ToString("0.000")))  … @Values.Length numbers]</code>
+    <code class="note">@Note</code>
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public float[] Values { get; set; } = [];
+    [Parameter] public string? Note { get; set; }
+
+    /// <summary>Most of GPT-2's embedding numbers sit between -0.3 and 0.3, so that's full brightness.</summary>
+    private const float Full = 0.3f;
+
+    private static string Colour(float v)
+    {
+        float strength = Math.Min(Math.Abs(v) / Full, 1);
+        string rgb = v >= 0 ? "255, 176, 0" : "92, 200, 255"; // the page's orange and blue
+        return $"rgba({rgb}, {strength.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)})";
+    }
+}

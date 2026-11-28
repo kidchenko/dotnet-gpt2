@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Numerics.Tensors;
 using NoMagic;
 
 namespace NoMagic.Visualizer;
@@ -94,7 +95,63 @@ public sealed class ModelService
             yield return tokenizer.Decode(next);
         }
     }
+
+    /// <summary>
+    /// The first step of the forward pass, made visible: for every token, what it is (token embedding),
+    /// where it is (position embedding), and their sum, which is what block 0 actually receives.
+    /// </summary>
+    public Task<EmbeddedToken[]> EmbedAsync(string text) => Run((model, tokenizer) =>
+        tokenizer.Encode(text).Take(model.Config.ContextLength).Select((id, position) =>
+        {
+            float[] what = model.TokenEmbedding(id).ToArray();
+            float[] where = model.PositionEmbedding(position).ToArray();
+            float[] sum = new float[what.Length];
+            for (int i = 0; i < sum.Length; i++) sum[i] = what[i] + where[i];
+            return new EmbeddedToken(id, tokenizer.Decode(id), position, what, where, sum);
+        }).ToArray());
+
+    /// <summary>
+    /// The tokens whose embeddings point the most the same way as this one's (cosine similarity).
+    /// Nobody told GPT-2 what words mean: tokens used in similar places just ended up with similar numbers.
+    /// </summary>
+    public Task<Neighbour[]> NearestAsync(int token, int k) => Run((model, tokenizer) =>
+    {
+        float[] lengths = EmbeddingLengths(model);
+        var me = model.TokenEmbedding(token);
+        var best = new Neighbour[model.Config.VocabSize];
+        for (int other = 0; other < best.Length; other++)
+        {
+            float similarity = TensorPrimitives.Dot(me, model.TokenEmbedding(other)) / (lengths[token] * lengths[other]);
+            best[other] = new Neighbour(other, tokenizer.Decode(other), similarity);
+        }
+        return best.Where(n => n.Token != token).OrderByDescending(n => n.Similarity).Take(k).ToArray();
+    });
+
+    /// <summary>How similar this token is to each word typed (the word's first token, with a leading space).</summary>
+    public Task<Neighbour[]> CompareAsync(int token, IEnumerable<string> words) => Run((model, tokenizer) =>
+    {
+        float[] lengths = EmbeddingLengths(model);
+        return words.Select(word =>
+        {
+            var ids = tokenizer.Encode(" " + word.Trim());
+            int other = ids[0];
+            float similarity = TensorPrimitives.Dot(model.TokenEmbedding(token), model.TokenEmbedding(other))
+                               / (lengths[token] * lengths[other]);
+            return new Neighbour(other, tokenizer.Decode(other), similarity, Pieces: ids.Count);
+        }).ToArray();
+    });
+
+    private float[]? _lengths; // the length of every token's embedding, worked out once
+
+    private float[] EmbeddingLengths(Gpt2 model) => _lengths ??= Enumerable.Range(0, model.Config.VocabSize)
+        .Select(t => MathF.Sqrt(TensorPrimitives.Dot(model.TokenEmbedding(t), model.TokenEmbedding(t)))).ToArray();
 }
+
+/// <summary>One token's three embedding vectors: what it is, where it is, and the sum the blocks receive.</summary>
+public sealed record EmbeddedToken(int Id, string Text, int Position, float[] What, float[] Where, float[] Sum);
+
+/// <summary>A token and how similar its embedding is to another one (1 = same direction, 0 = unrelated).</summary>
+public sealed record Neighbour(int Token, string Text, float Similarity, int Pieces = 1);
 
 /// <summary>One possible next token and how likely the model thinks it is.</summary>
 public sealed record Guess(string Text, float Probability);
