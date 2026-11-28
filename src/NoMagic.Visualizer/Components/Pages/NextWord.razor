@@ -1,0 +1,57 @@
+@page "/next-word"
+@inject ModelService Model
+
+<PageTitle>Next word · No Magic</PageTitle>
+
+<h1>Guess the next word</h1>
+
+<form class="controls" @onsubmit="GuessAsync">
+    <input class="wide" @bind="text" aria-label="Text" />
+    <label>top <input type="number" min="1" max="50" @bind="k" /></label>
+    <button type="submit" disabled="@busy">Guess</button>
+</form>
+
+@if (guesses is not null)
+{
+    <section class="panel">
+        <p class="prompt">“@shownText” →</p>
+        @foreach (var guess in guesses)
+        {
+            <div class="bar-row">
+                <span class="label">@Show(guess.Text)</span>
+                <span class="bar"><span style="width: @Percent(guess.Probability / guesses[0].Probability)"></span></span>
+                <span class="value">@guess.Probability.ToString("P1")</span>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private string text = "The cat sat on the";
+    private string shownText = "";
+    private int k = 10;
+    private bool busy;
+    private Guess[]? guesses;
+
+    protected override Task OnInitializedAsync() => GuessAsync();
+
+    private async Task GuessAsync()
+    {
+        if (busy || string.IsNullOrWhiteSpace(text)) return;
+        busy = true;
+        try
+        {
+            guesses = await Model.TopKAsync(text, Math.Clamp(k, 1, 50));
+            shownText = text;
+        }
+        finally { busy = false; }
+    }
+
+    // Bars are scaled to the top guess so small probabilities are still visible on a projector;
+    // the number on the right is the real probability.
+
+    /// <summary>Quotes, so the leading space in " mat" is visible.</summary>
+    private static string Show(string piece) => "'" + piece.Replace("\n", "\\n") + "'";
+
+    private static string Percent(float p) => (p * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

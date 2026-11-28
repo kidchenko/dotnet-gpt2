@@ -1,0 +1,72 @@
+@page "/generate"
+@implements IDisposable
+@inject ModelService Model
+
+<PageTitle>Temperature · No Magic</PageTitle>
+
+<h1>Boring, creative, chaotic</h1>
+
+<form class="controls" @onsubmit="GenerateAsync">
+    <input class="wide" @bind="prompt" aria-label="Prompt" />
+    @if (stop is null)
+    {
+        <button type="submit">Generate</button>
+    }
+    else
+    {
+        <button type="button" class="stop" @onclick="Stop">Stop</button>
+    }
+</form>
+
+<div class="controls">
+    <label class="slider">temperature
+        <input type="range" min="0.1" max="2.0" step="0.1" @bind="temperature" @bind:event="oninput" />
+        <strong>@temperature.ToString("0.0")</strong>
+        <span class="hint">@Mood(temperature)</span>
+    </label>
+    <label>seed <input type="number" @bind="seed" /></label>
+    <label>tokens <input type="number" min="1" max="200" @bind="count" /></label>
+</div>
+
+<section class="panel output">
+    <span class="prompt">@shownPrompt</span><span>@output</span>@if (stop is not null) { <span class="cursor">▌</span> }
+</section>
+
+@code {
+    private string prompt = "The meaning of life is";
+    private float temperature = 0.8f;
+    private int seed = 1, count = 40;
+    private string shownPrompt = "", output = "";
+    private CancellationTokenSource? stop; // not null while generating
+
+    /// <summary>
+    /// Each new token arrives as soon as the model picks it, and we re-render right away,
+    /// so the text streams in the browser the same way it streams in the terminal.
+    /// </summary>
+    private async Task GenerateAsync()
+    {
+        if (stop is not null) return;
+        stop = new CancellationTokenSource();
+        (shownPrompt, output) = (prompt, "");
+        try
+        {
+            await foreach (var piece in Model.GenerateAsync(prompt, temperature, seed, Math.Clamp(count, 1, 200), stop.Token))
+            {
+                output += piece;
+                await InvokeAsync(StateHasChanged); // draw this token now, not when the loop ends
+            }
+        }
+        catch (OperationCanceledException) { /* Stop was pressed, or the tab was closed */ }
+        finally
+        {
+            stop.Dispose();
+            stop = null;
+        }
+    }
+
+    private void Stop() => stop?.Cancel();
+
+    private static string Mood(float t) => t switch { < 0.5f => "boring", < 1.2f => "creative", _ => "chaotic" };
+
+    public void Dispose() => stop?.Cancel(); // the tab went away: stop using the model
+}

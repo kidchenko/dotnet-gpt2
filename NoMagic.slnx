@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/NoMagic.Cli/NoMagic.Cli.csproj" />
     <Project Path="src/NoMagic/NoMagic.csproj" />
+    <Project Path="src/NoMagic.Visualizer/NoMagic.Visualizer.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NoMagic.Tests/NoMagic.Tests.csproj" />

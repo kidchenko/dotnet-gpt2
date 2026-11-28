@@ -1,0 +1,124 @@
+/* Projector first: big text, dark background, high contrast. Plain CSS, no charting library. */
+:root {
+    --background: #0b0d12;
+    --panel: #161a23;
+    --line: #2b3242;
+    --text: #f3f5f9;
+    --muted: #a9b2c3;
+    --accent: #ffb000;       /* attention and probability bars */
+    --accent-text: #1a1200;
+    --focus: #5cc8ff;
+    color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html { font-size: 26px; }
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.4;
+}
+
+main { padding: 1rem 2rem 3rem; max-width: 1800px; margin: 0 auto; }
+
+h1 { font-size: 2rem; margin: 0.5rem 0 1rem; }
+h1:focus { outline: none; }
+h2 { font-size: 1.3rem; margin: 0 0 0.4rem; }
+em { color: var(--accent); font-style: normal; }
+code { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--focus); }
+.hint { color: var(--muted); }
+
+/* Header */
+.top {
+    display: flex; align-items: center; gap: 2rem; flex-wrap: wrap;
+    padding: 0.6rem 2rem; border-bottom: 2px solid var(--line); background: var(--panel);
+}
+.top a { color: var(--muted); text-decoration: none; }
+.top .brand { color: var(--text); font-weight: 700; }
+.top nav { display: flex; gap: 1.5rem; }
+.top nav a.active { color: var(--accent); text-decoration: underline; text-underline-offset: 6px; }
+
+/* Forms */
+.controls { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.controls label { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); }
+.spacer { flex: 1; }
+input, select, button { font: inherit; color: var(--text); }
+input, select {
+    background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: 0.25rem 0.5rem;
+}
+input:focus, select:focus, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+input.wide { flex: 1; min-width: 12em; }
+input.word { width: 6em; }
+input[type=number] { width: 4.5em; }
+input[type=range] { width: 12em; accent-color: var(--accent); padding: 0; border: 0; }
+.slider strong { color: var(--text); min-width: 2em; }
+button {
+    background: var(--accent); color: var(--accent-text); border: 0; border-radius: 8px;
+    padding: 0.3rem 1rem; font-weight: 700; cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: wait; }
+button.stop { background: #ff5c5c; }
+
+.panel {
+    background: var(--panel); border: 2px solid var(--line); border-radius: 12px;
+    padding: 1rem 1.25rem; margin: 0 0 1rem;
+}
+.panel p { margin: 0 0 0.6rem; }
+.status { margin-top: 2rem; }
+.status.error h1 { color: #ff7a7a; }
+
+/* Home */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: 1rem; }
+.card {
+    display: block; padding: 1.25rem; background: var(--panel); border: 2px solid var(--line);
+    border-radius: 12px; color: var(--text); text-decoration: none;
+}
+.card:hover { border-color: var(--accent); }
+.card p { color: var(--muted); margin: 0; }
+
+/* Bars: one row per token, width = probability (or attention weight) */
+.bar-row { display: grid; grid-template-columns: 8em 1fr 5em; align-items: center; gap: 0.75rem; margin: 0.2rem 0; }
+.bar-row .label { font-family: ui-monospace, "SF Mono", Menlo, monospace; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.bar-row .value { text-align: right; font-variant-numeric: tabular-nums; }
+.bar { height: 1em; background: var(--background); border-radius: 4px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); }
+.prompt { color: var(--muted); }
+
+/* Attention heatmap: a CSS grid, each cell is the accent colour at opacity = weight */
+.attention { display: grid; grid-template-columns: auto minmax(16em, 1fr); gap: 1.5rem; align-items: start; }
+@media (max-width: 1300px) { .attention { grid-template-columns: 1fr; } }
+.heatmap { display: grid; gap: 3px; overflow-x: auto; padding-bottom: 0.5rem; }
+.heatmap .column-label {
+    writing-mode: vertical-rl; transform: rotate(180deg); text-align: left;
+    padding: 0.2rem 0; color: var(--muted); white-space: nowrap;
+}
+.heatmap .row-label {
+    background: none; color: var(--muted); font-weight: 400; text-align: right;
+    padding: 0 0.5rem; border-radius: 6px; white-space: nowrap;
+}
+.heatmap .row-label.picked { background: var(--accent); color: var(--accent-text); font-weight: 700; }
+.heatmap .cell { aspect-ratio: 1; background: var(--accent); border-radius: 3px; cursor: pointer; }
+.heatmap .cell.future { background: transparent; outline: 1px dashed var(--line); outline-offset: -1px; cursor: default; }
+
+.heads { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.heads p { width: 100%; }
+button.head { background: var(--background); color: var(--text); border: 2px solid var(--line); font-weight: 400; }
+button.head.picked { border-color: var(--accent); color: var(--accent); }
+
+/* Generation */
+.output { font-size: 1.15rem; min-height: 6em; white-space: pre-wrap; }
+.cursor { color: var(--accent); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* Blazor's own error bar */
+#blazor-error-ui {
+    display: none; position: fixed; bottom: 0; left: 0; width: 100%; z-index: 1000;
+    padding: 0.6rem 1.25rem; background: #ff5c5c; color: #1a0000;
+}
+#blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: 0.75rem; top: 0.5rem; }
+.blazor-error-boundary { background: #b32121; padding: 1rem; color: white; }
+.blazor-error-boundary::after { content: "Something went wrong."; }

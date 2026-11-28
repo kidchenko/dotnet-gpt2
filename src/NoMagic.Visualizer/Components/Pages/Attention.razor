@@ -1,0 +1,145 @@
+@page "/attention"
+@inject ModelService Model
+
+<PageTitle>Attention · No Magic</PageTitle>
+
+<h1>Who is <em>it</em> looking at?</h1>
+
+<form class="controls" @onsubmit="RunAsync">
+    <input class="wide" @bind="text" aria-label="Sentence" />
+    <button type="submit" disabled="@busy">Run</button>
+</form>
+
+@if (maps is not null)
+{
+    <div class="controls">
+        <label>layer
+            <select @bind="layer">
+                @for (int l = 0; l < maps.Weights.Length; l++) { <option value="@l">@l</option> }
+            </select>
+        </label>
+        <label>head
+            <select @bind="head">
+                @for (int h = 0; h < maps.Weights[0].Length; h++) { <option value="@h">@h</option> }
+            </select>
+        </label>
+        <span class="spacer"></span>
+        <label>from <input class="word" @bind="from" /></label>
+        <label>to <input class="word" @bind="to" /></label>
+        <button @onclick="FindHeads">Find heads</button>
+    </div>
+
+    @if (message is not null) { <p class="hint">@message</p> }
+
+    @if (bestHeads is not null)
+    {
+        <section class="panel heads">
+            <p>Heads where “@from” attends most to “@to” (click one):</p>
+            @foreach (var score in bestHeads)
+            {
+                <button class="@(score.Layer == layer && score.Head == head ? "head picked" : "head")"
+                        @onclick="() => Pick(score)">
+                    layer @score.Layer head @score.Head · @score.Weight.ToString("P1")
+                </button>
+            }
+        </section>
+    }
+
+    <div class="attention">
+        @* The heatmap: row = the token doing the looking, column = the token being looked at. *@
+        <div class="heatmap" style="grid-template-columns: auto repeat(@maps.Tokens.Length, 2.6em)">
+            <span></span>
+            @foreach (var token in maps.Tokens) { <span class="column-label">@token.Trim()</span> }
+
+            @for (int t = 0; t < maps.Tokens.Length; t++)
+            {
+                int query = t;
+                var row = maps.Row(layer, head, query);
+                <button class="@(query == selected ? "row-label picked" : "row-label")" @onclick="() => selected = query">
+                    @maps.Tokens[query].Trim()
+                </button>
+                @for (int j = 0; j < maps.Tokens.Length; j++)
+                {
+                    if (j < row.Length)
+                    {
+                        // Brighter = more attention. Every row adds up to 100%.
+                        <span class="cell" style="opacity: @Opacity(row[j])"
+                              title="@($"{maps.Tokens[query].Trim()} → {maps.Tokens[j].Trim()}: {row[j]:P1}")"
+                              @onclick="() => selected = query"></span>
+                    }
+                    else
+                    {
+                        <span class="cell future"></span> @* causal: no peeking at later tokens *@
+                    }
+                }
+            }
+        </div>
+
+        @* One row as bars: where does the selected token look? *@
+        <section class="panel">
+            <p>Layer @layer, head @head: where does “@maps.Tokens[selected].Trim()” look?</p>
+            @{ var weights = maps.Row(layer, head, selected); }
+            @for (int j = 0; j < weights.Length; j++)
+            {
+                <div class="bar-row">
+                    <span class="label">@maps.Tokens[j].Trim()</span>
+                    <span class="bar"><span style="width: @Percent(weights[j])"></span></span>
+                    <span class="value">@weights[j].ToString("P1")</span>
+                </div>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private string text = "The animal didn't cross the street because it was too tired.";
+    private int layer = 4, head = 3;  // the head that links "it" to "animal"
+    private string from = "it", to = "animal";
+    private int selected;
+    private bool busy;
+    private string? message;
+    private AttentionMaps? maps;
+    private HeadScore[]? bestHeads;
+
+    protected override Task OnInitializedAsync() => RunAsync();
+
+    /// <summary>One forward pass records all 144 heads, so switching layer or head afterwards is instant.</summary>
+    private async Task RunAsync()
+    {
+        if (busy || string.IsNullOrWhiteSpace(text)) return;
+        busy = true;
+        try
+        {
+            maps = await Model.AttentionAsync(text);
+            bestHeads = null;
+            message = null;
+            int it = maps.Find(from);
+            selected = it >= 0 ? it : maps.Tokens.Length - 1; // start on "it" if it's there
+        }
+        finally { busy = false; }
+    }
+
+    private void FindHeads()
+    {
+        if (maps is null) return;
+        int query = maps.Find(from), key = maps.Find(to);
+        bestHeads = null;
+        if (query < 0 || key < 0)
+            message = $"“{(query < 0 ? from : to)}” isn't a single token here: {string.Join(" | ", maps.Tokens.Select(t => t.Trim()))}";
+        else if (key > query)
+            message = $"“{from}” comes before “{to}”, and a token can only look backwards.";
+        else
+        {
+            message = null;
+            bestHeads = maps.RankHeads(query, key).Take(5).ToArray();
+            selected = query;
+            Pick(bestHeads[0]);
+        }
+    }
+
+    private void Pick(HeadScore score) => (layer, head) = (score.Layer, score.Head);
+
+    private static string Percent(float weight) => (weight * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    private static string Opacity(float weight) => weight.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+}

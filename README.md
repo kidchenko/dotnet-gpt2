@@ -27,6 +27,24 @@ Requires the .NET 11 SDK (see `global.json`).
 | `... attention "<sentence>" --from it --layer 4 --head 3` | One head's attention row |
 | `... info` | Every tensor in `model.safetensors` with its shape |
 
+## The visualizer
+
+A Blazor Server app with three panels: the attention heatmap, the next-word guesses, and generation with a
+temperature slider. It runs the same `NoMagic` model in the same process (no API, no JavaScript charting library).
+
+```bash
+dotnet run -c Release --project src/NoMagic.Visualizer   # then open http://localhost:5190
+```
+
+| Page | What it shows |
+|---|---|
+| `/attention` | Token × token heatmap for any layer and head (0–11). Click a row to see that token's weights as bars. "Find heads" ranks all 144 heads by how much `from` looks at `to` (try `it` → `animal`: layer 4, head 3). |
+| `/next-word` | The top-k next-token guesses with their probabilities (`The cat sat on the`) |
+| `/generate` | Live generation, streamed token by token, with a temperature slider (0.1–2.0) and a seed |
+
+The weights load once at startup (a second or two; the page says "Loading weights…" meanwhile) and every
+browser tab shares that one model, one request at a time.
+
 ## Where things are
 
 ```
@@ -40,6 +58,7 @@ src/NoMagic/
   Gpt2.Load.cs          weight loading: Conv1D transpose, packed QKV split
   Sampler.cs            temperature sampling and top-k
 src/NoMagic.Cli/        the live demo and the slide-number commands
+src/NoMagic.Visualizer/ Blazor Server app: attention heatmap, next-word guesses, temperature slider
 tests/NoMagic.Tests/    tokenizer tests and the logits-vs-Python check
 tools/                  download-weights.sh, reference.py
 ```

@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\NoMagic\NoMagic.csproj" />
+    <ProjectReference Include="..\..\src\NoMagic.Visualizer\NoMagic.Visualizer.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,34 @@
+@* Shows "loading weights…" until GPT-2 is in memory, then the page. *@
+@inject ModelService Model
+
+@if (Model.LoadError is string error)
+{
+    <section class="panel status error">
+        <h1>Couldn't load GPT-2</h1>
+        <p>@error</p>
+        <p class="hint">Run <code>tools/download-weights.sh</code>, or set <code>NOMAGIC_WEIGHTS</code>, then restart.</p>
+    </section>
+}
+else if (!Model.IsLoaded)
+{
+    <section class="panel status">
+        <h1>Loading weights…</h1>
+        <p class="hint">124 million numbers from <code>model.safetensors</code>.</p>
+    </section>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Model.IsLoaded) return;
+        try { await Model.Ready; }
+        catch { /* the error is shown above */ }
+        StateHasChanged();
+    }
+}

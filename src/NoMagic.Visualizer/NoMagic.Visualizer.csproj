@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- net11.0, nullable and warnings-as-errors come from Directory.Build.props -->
+  <PropertyGroup>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NoMagic\NoMagic.csproj" />
+  </ItemGroup>
+
+</Project>
