@@ -15,6 +15,9 @@ dotnet run -c Release -- "The meaning of life is" --temperature 0.8 --tokens 40
 
 Requires the .NET 11 SDK (see `global.json`).
 
+To try GPT-2 medium (355M), run `./tools/download-weights.sh medium` (about 1.5 GB, into `weights/gpt2-medium/`)
+and add `--model medium` to any command. It's the same code with bigger numbers, at about 3 tokens per second on an M4.
+
 ### Commands
 
 | Command | What it shows |
@@ -56,9 +59,9 @@ Use `-c Release`: a Debug build works, but generation is a lot slower.
 | Page | What it shows |
 |---|---|
 | `/embeddings` | Every token as 768 numbers: what it is (`tokenEmbeddings`) + where it is (`positionEmbeddings`) = what block 0 receives, drawn as grids. Next to them, the tokens with the most similar numbers (`' Bangkok'` → `' Thailand'`) and a compare box |
-| `/attention` | Token × token heatmap for any layer and head (0–11). Click a row to see that token's weights as bars. "Find heads" ranks all 144 heads by how much `from` looks at `to` (try `it` → `animal`: layer 4, head 3). |
+| `/attention` | Token × token heatmap for any layer and head (0 to 11). Click a row to see that token's weights as bars. "Find heads" ranks all 144 heads by how much `from` looks at `to` (try `it` → `animal`: layer 4, head 3). |
 | `/next-word` | The top-k next-token guesses with their probabilities (`The cat sat on the`). Click a guess, or "Take the top guess", to append it and guess again: the generation loop, one step at a time |
-| `/generate` | Live generation, streamed token by token, with a temperature slider (0.1–2.0) and a seed. "Compare 0.2 · 0.8 · 1.5" writes three stories side by side with the same seed |
+| `/generate` | Live generation, streamed token by token, with a temperature slider (0.1 to 2.0) and a seed. "Compare 0.2 · 0.8 · 1.5" writes three stories side by side with the same seed |
 
 Every page has a "How to read this" box below the main panel that explains it in plain English.
 All browser tabs share one model and take turns using it.
@@ -87,7 +90,9 @@ src/NoMagic/
 src/NoMagic.Cli/        the live demo and the slide-number commands
 src/NoMagic.Visualizer/ Blazor Server app: attention heatmap, next-word guesses, temperature slider
 tests/NoMagic.Tests/    tokenizer tests and the logits-vs-Python check
-tools/                  download-weights.sh, reference.py
+tools/                  download-weights.sh, reference.py, numbers.sh
+presentation/           the slide deck (.pptx) and its PDF export
+docs/numbers.md         every number the slides use, with the command that produced it
 ```
 
 ## Correctness check

@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="reference-logits.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="reference-logits*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

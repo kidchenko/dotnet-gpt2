@@ -5,7 +5,7 @@ using NoMagic;
 // Parse options → load what the command needs → run it. The demo itself is in Generator.cs.
 Console.OutputEncoding = Encoding.UTF8;
 var options = Options.Parse(args);
-var weights = WeightsFolder.FindOrThrow();
+var weights = WeightsFolder.FindOrThrow(options.Model);
 
 if (options.Command == "info") { Commands.Info(weights); return; }
 
@@ -32,5 +32,5 @@ void Generate()
     Console.WriteLine();
     Console.Error.WriteLine($"\n[{options.Tokens} tokens in {clock.Elapsed.TotalSeconds:F1}s · " +
                             $"{options.Tokens / clock.Elapsed.TotalSeconds:F1} tok/s · " +
-                            $"T={options.Temperature} · break={options.Break}]");
+                            $"T={options.Temperature} · model={options.Model} · break={options.Break}]");
 }

@@ -8,6 +8,7 @@ using NoMagic;
 ///   nomagic attention "The animal didn't cross the street because it was too tired." --from it --to animal
 ///   nomagic attention "..." --from it --layer 5 --head 1
 ///   nomagic info
+///   add --model medium to any command to use GPT-2 medium (355M) instead of small (124M)
 /// </summary>
 sealed class Options
 {
@@ -17,6 +18,7 @@ sealed class Options
     public string Text { get; private set; } = "The cat sat";
     public float Temperature { get; private set; } = 0.8f;
     public int Tokens { get; private set; } = 40;
+    public string Model { get; private set; } = "small";
     public int? Seed { get; private set; }
     public int K { get; private set; } = 5;
     public BreakIt Break { get; private set; } = BreakIt.None;
@@ -36,6 +38,7 @@ sealed class Options
             {
                 case "--temperature" or "-t": options.Temperature = float.Parse(Value(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--tokens" or "-n": options.Tokens = int.Parse(Value()); break;
+                case "--model" or "-m": options.Model = Value(); break;
                 case "--seed": options.Seed = int.Parse(Value()); break;
                 case "--k": options.K = int.Parse(Value()); break;
                 case "--from": options.From = Value(); break;

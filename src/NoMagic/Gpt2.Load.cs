@@ -30,7 +30,7 @@ public sealed partial class Gpt2
     public static Gpt2 Load(string safetensorsPath, BreakIt breaks = BreakIt.None)
     {
         var file = SafeTensors.Open(safetensorsPath);
-        var config = Gpt2Config.Small;
+        var config = Gpt2Config.From(file); // small or medium: the file tells us which
 
         // Trap: names have no "transformer." prefix in this file: "wte.weight", "h.0.ln_1.weight", ...
         var blocks = new BlockWeights[config.Layers];
@@ -61,7 +61,7 @@ public sealed partial class Gpt2
 
     /// <summary>
     /// Trap: Q, K and V are packed side by side in one [768, 2304] matrix.
-    /// After flipping it, rows 0–767 are Q, 768–1535 are K, 1536–2303 are V.
+    /// After flipping it, rows 0 to 767 are Q, 768 to 1535 are K, and 1536 to 2303 are V.
     /// </summary>
     private static (LinearWeights Q, LinearWeights K, LinearWeights V) SplitQkv(SafeTensors file, string name, int size)
     {
