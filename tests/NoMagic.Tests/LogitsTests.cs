@@ -20,10 +20,13 @@ public class LogitsTests(ModelFixture fixture, ITestOutputHelper output) : IClas
             Assert.Equal(reference.Tokens, fixture.Tokenizer.Encode(reference.Prompt));
             float[] logits = fixture.Model.Forward(reference.Tokens);
 
-            output.WriteLine($"\"{reference.Prompt}\"\n   Python        C#");
+            output.WriteLine($"\"{reference.Prompt}\"");
+            output.WriteLine($"  {"token",-12} {"Python",12} {"C#",12} {"difference",12}");
             for (int i = 0; i < reference.FirstLogits.Length; i++)
             {
-                output.WriteLine($"  {reference.FirstLogits[i],10:F4}  {logits[i],10:F4}");
+                string token = $"{i} '{fixture.Tokenizer.Decode(i)}'";
+                float difference = logits[i] - reference.FirstLogits[i];
+                output.WriteLine($"  {token,-12} {reference.FirstLogits[i],12:F6} {logits[i],12:F6} {difference,12:F6}");
                 Assert.Equal(reference.FirstLogits[i], logits[i], 0.001f); // ~4 decimals on numbers around -100
             }
             Assert.Equal(reference.Argmax, Array.IndexOf(logits, logits.Max()));

@@ -492,3 +492,5 @@ weights/
 # Python venv for tools/reference.py
 tools/.venv/
 .DS_Store
+# Claude Code agent worktrees
+.claude/worktrees/
