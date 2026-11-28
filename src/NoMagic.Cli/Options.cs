@@ -3,6 +3,7 @@ using NoMagic;
 /// <summary>
 /// Usage:
 ///   nomagic "The meaning of life is" [--temperature 0.8] [--tokens 40] [--seed 1] [--break no-positions]
+///           [--top-p 0.9] [--penalty 1.3] [--no-cache]
 ///   nomagic tokens "Hello, how are you?"
 ///   nomagic topk "The cat sat on the" [--k 3]
 ///   nomagic attention "The animal didn't cross the street because it was too tired." --from it --to animal
@@ -18,6 +19,9 @@ sealed class Options
     public string Text { get; private set; } = "The cat sat";
     public float Temperature { get; private set; } = 0.8f;
     public int Tokens { get; private set; } = 40;
+    public float TopP { get; private set; } = 1f;              // 1 = off
+    public float Penalty { get; private set; } = 1f;           // 1 = off
+    public bool UseCache { get; private set; } = true;
     public string Model { get; private set; } = "small";
     public int? Seed { get; private set; }
     public int K { get; private set; } = 5;
@@ -38,6 +42,9 @@ sealed class Options
             {
                 case "--temperature" or "-t": options.Temperature = float.Parse(Value(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--tokens" or "-n": options.Tokens = int.Parse(Value()); break;
+                case "--top-p": options.TopP = float.Parse(Value(), System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--penalty": options.Penalty = float.Parse(Value(), System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--no-cache": options.UseCache = false; break;
                 case "--model" or "-m": options.Model = Value(); break;
                 case "--seed": options.Seed = int.Parse(Value()); break;
                 case "--k": options.K = int.Parse(Value()); break;

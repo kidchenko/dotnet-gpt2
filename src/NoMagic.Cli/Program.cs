@@ -23,7 +23,8 @@ switch (options.Command)
 void Generate()
 {
     var rng = options.Seed is int seed ? new Random(seed) : new Random();
-    var generator = new Generator(model, tokenizer, options.Temperature, rng);
+    var sampling = new SamplingSettings(options.Temperature, options.TopP, options.Penalty);
+    var generator = new Generator(model, tokenizer, sampling, rng, options.UseCache);
 
     var clock = Stopwatch.StartNew();
     generator.Run(options.Text, options.Tokens);
@@ -32,5 +33,5 @@ void Generate()
     Console.WriteLine();
     Console.Error.WriteLine($"\n[{options.Tokens} tokens in {clock.Elapsed.TotalSeconds:F1}s · " +
                             $"{options.Tokens / clock.Elapsed.TotalSeconds:F1} tok/s · " +
-                            $"T={options.Temperature} · model={options.Model} · break={options.Break}]");
+                            $"{sampling} · model={options.Model} · cache={(options.UseCache ? "on" : "off")} · break={options.Break}]");
 }

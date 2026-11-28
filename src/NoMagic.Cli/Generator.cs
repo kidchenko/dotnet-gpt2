@@ -1,8 +1,10 @@
 using NoMagic;
 
 /// <summary>An LLM is one function, called in a loop.</summary>
-sealed class Generator(Gpt2 model, Tokenizer tokenizer, float temperature, Random rng)
+sealed class Generator(Gpt2 model, Tokenizer tokenizer, SamplingSettings sampling, Random rng, bool useCache = true)
 {
+    private readonly CachedForward cached = new(model);
+
     public void Run(string prompt, int count)
     {
         var tokens = tokenizer.Encode(prompt);
@@ -18,8 +20,9 @@ sealed class Generator(Gpt2 model, Tokenizer tokenizer, float temperature, Rando
     /// <summary>Score every possible next token, then pick one.</summary>
     int NextToken(List<int> tokens)
     {
-        var context = tokens.TakeLast(model.Config.ContextLength).ToArray(); // at most 1,024 tokens
-        float[] logits = model.Forward(context);
-        return Sampler.Choose(logits, temperature, rng);
+        float[] logits = useCache
+            ? cached.Next(tokens)                                               // only the new token
+            : model.Forward(tokens.TakeLast(model.Config.ContextLength).ToArray()); // everything, every time
+        return sampling.Choose(logits, tokens, rng);
     }
 }
