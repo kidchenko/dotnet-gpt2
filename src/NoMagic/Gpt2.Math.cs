@@ -16,7 +16,7 @@ public sealed partial class Gpt2
         return sum;
     }
 
-    /// <summary>Same as DotLoop, using the CPU's vector instructions (4–8× faster).</summary>
+    /// <summary>Same as DotLoop, using the CPU's vector instructions (4 to 8 times faster).</summary>
     public static float Dot(float[] a, float[] b) => TensorPrimitives.Dot(a, b);
 
     /// <summary>A linear layer for one token: output[j] = bias[j] + (row j of W) · x.</summary>

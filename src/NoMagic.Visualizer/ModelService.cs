@@ -14,7 +14,7 @@ public sealed class ModelService
     private readonly Task<(Gpt2 Model, Tokenizer Tokenizer)> _loading;
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
-    /// <summary>Starts loading the weights in the background (about 1–2 seconds).</summary>
+    /// <summary>Starts loading the weights in the background (about 1 or 2 seconds).</summary>
     public ModelService() : this(Task.Run(() =>
     {
         var weights = WeightsFolder.FindOrThrow();

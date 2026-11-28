@@ -4,7 +4,7 @@ using NoMagic;
 /// <summary>The "numbers for the slides" commands.</summary>
 static class Commands
 {
-    /// <summary>Milestone 1: every tensor in the file, with its shape.</summary>
+    /// <summary>Every tensor in the file, with its shape.</summary>
     public static void Info(WeightsFolder weights)
     {
         var file = SafeTensors.Open(weights.Model);

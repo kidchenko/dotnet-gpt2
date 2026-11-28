@@ -31,7 +31,7 @@ public sealed partial class Gpt2
             if (breaks.HasFlag(BreakIt.NoMlp)) Zero(block.MlpDown);   // every MLP outputs 0
             if (breaks.HasFlag(BreakIt.FirstBlockOnly) && block.Layer > 0)
             {
-                Zero(block.AttentionOut);                              // blocks 2–12 add 0:
+                Zero(block.AttentionOut);                              // blocks 2 to 12 add 0,
                 Zero(block.MlpDown);                                   // only block 1 is left
             }
         }

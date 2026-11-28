@@ -5,7 +5,8 @@ public static class Sampler
 {
     /// <summary>
     /// Divide by temperature, softmax, then roll a weighted die.
-    /// Low temperature → sharp, safe, repetitive. High temperature → flat, surprising, chaotic.
+    /// A low temperature keeps picking the safe favourite, so the text repeats itself.
+    /// A high temperature gives unlikely tokens a real chance, and the text drifts into nonsense.
     /// </summary>
     public static int Sample(float[] logits, float temperature, Random rng)
     {
