@@ -29,12 +29,29 @@ Requires the .NET 11 SDK (see `global.json`).
 
 ## The visualizer
 
-A Blazor Server app with three panels: the attention heatmap, the next-word guesses, and generation with a
+A Blazor Server app with three pages: the attention heatmap, the next-word guesses, and generation with a
 temperature slider. It runs the same `NoMagic` model in the same process (no API, no JavaScript charting library).
 
-```bash
-dotnet run -c Release --project src/NoMagic.Visualizer   # then open http://localhost:5190
-```
+### Run it
+
+1. Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and check it with `dotnet --version`
+   (11.0.100 or later).
+2. Download the weights once, from the repo root (about 550 MB, saved in `weights/`):
+
+   ```bash
+   ./tools/download-weights.sh
+   ```
+
+3. Start the visualizer, also from the repo root:
+
+   ```bash
+   dotnet run -c Release --project src/NoMagic.Visualizer
+   ```
+
+4. Open **http://localhost:5190**. The weights take a second or two to load, and the page says
+   "Loading weights…" until they're ready. Press `Ctrl+C` in the terminal to stop it.
+
+Use `-c Release`: a Debug build works, but generation is a lot slower.
 
 | Page | What it shows |
 |---|---|
@@ -42,9 +59,17 @@ dotnet run -c Release --project src/NoMagic.Visualizer   # then open http://loca
 | `/next-word` | The top-k next-token guesses with their probabilities (`The cat sat on the`). Click a guess, or "Take the top guess", to append it and guess again: the generation loop, one step at a time |
 | `/generate` | Live generation, streamed token by token, with a temperature slider (0.1–2.0) and a seed. "Compare 0.2 · 0.8 · 1.5" writes three stories side by side with the same seed |
 
-The weights load once at startup (a second or two; the page says "Loading weights…" meanwhile) and every
-browser tab shares that one model, one request at a time. Every page has a "How to read this" box
-below the main panel that explains it in plain English.
+Every page has a "How to read this" box below the main panel that explains it in plain English.
+All browser tabs share one model and take turns using it.
+
+### If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| The page says the weights weren't found | Run `./tools/download-weights.sh`, or point `NOMAGIC_WEIGHTS` at a folder with `model.safetensors`, `vocab.json` and `merges.txt`. Then restart. |
+| `A compatible .NET SDK was not found` | Install the .NET 11 SDK. The version is pinned in `global.json`. |
+| Port 5190 is already in use | Run on another port: `dotnet run -c Release --project src/NoMagic.Visualizer --urls http://localhost:5200` |
+| Projector screen | Zoom the browser (`Cmd/Ctrl +`). The heatmap resizes to fit the window. |
 
 ## Where things are
 
