@@ -5,6 +5,30 @@
 <PageTitle>Temperature · No Magic</PageTitle>
 
 <h1>Boring, creative, chaotic</h1>
+<p class="lede">
+    The same model, the same prompt. Only the temperature changes how the next token is picked from the probabilities.
+</p>
+
+<Explain>
+    <h3>What temperature does</h3>
+    <p>Before picking, every score is divided by the temperature, and then it becomes a probability.</p>
+    <ul>
+        <li><strong>Low (0.1–0.4), boring:</strong> the top guess wins almost every time. Safe and repetitive, and it often loops.</li>
+        <li><strong>Around 0.8, creative:</strong> mostly sensible, with some surprises. A good default.</li>
+        <li><strong>High (1.3–2.0), chaotic:</strong> unlikely tokens get real chances. Word salad.</li>
+    </ul>
+    <h3>How to use it</h3>
+    <ol>
+        <li>Type a prompt, set the <strong>temperature</strong> and the number of <strong>tokens</strong>, and press <strong>Generate</strong>.</li>
+        <li>The text appears one token at a time, as fast as the model produces them (about 10 per second).</li>
+        <li><strong>Stop</strong> ends it early.</li>
+    </ol>
+    <h3>The seed</h3>
+    <p>Picking a token is a weighted dice roll. The <strong>seed</strong> fixes the dice, so the same seed, prompt and temperature give
+       the same text every time. Change the seed to roll again.</p>
+    <h3>Try this</h3>
+    <p>Keep the seed fixed and run the same prompt at 0.2, 0.8 and 1.5. That's the three cards on the slide.</p>
+</Explain>
 
 <form class="controls" @onsubmit="GenerateAsync">
     <input class="wide" @bind="prompt" aria-label="Prompt" />

@@ -4,6 +4,28 @@
 <PageTitle>Next word · No Magic</PageTitle>
 
 <h1>Guess the next word</h1>
+<p class="lede">
+    This is the whole output of GPT-2: one probability for every one of its 50,257 tokens. These are the top few.
+</p>
+
+<Explain>
+    <h3>What you're seeing</h3>
+    <ul>
+        <li>Each bar is a token the model could say next, with its probability on the right.</li>
+        <li>Bars are drawn <strong>relative to the top guess</strong>, so small ones stay visible on a projector. The percentage is the real probability.</li>
+        <li>The quotes show spaces: <code>' floor'</code> starts with a space, because GPT-2 glues the space to the word after it.</li>
+    </ul>
+    <h3>How to use it</h3>
+    <p>Type any text, choose how many guesses to show (<strong>top</strong>), and press <strong>Guess</strong>.
+       The model reads all your text once and scores what comes next.</p>
+    <h3>Try this</h3>
+    <ol>
+        <li><code>The cat sat on the</code>: floor, bed, couch… and no single answer gets more than about 8%. The model is unsure.</li>
+        <li><code>One, two, three, four,</code>: " five" at about 74%. When the pattern is obvious, one guess dominates.</li>
+        <li>Add a space at the end of <code>The cat sat on the </code> and the guesses turn into word endings like <code>urn</code>. A trailing space is its own token, so the model expects the rest of a word next.</li>
+    </ol>
+    <p>Generating text is just this, repeated: pick one of these tokens, append it, guess again (see <a href="generate">Temperature</a>).</p>
+</Explain>
 
 <form class="controls" @onsubmit="GuessAsync">
     <input class="wide" @bind="text" aria-label="Text" />

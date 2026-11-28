@@ -1,0 +1,13 @@
+@* A fold-out explanation box. Closed by default so it doesn't clutter the slide; click to open.
+   Plain HTML <details>, so it works without any JavaScript. *@
+
+<details class="explain" open="@Open">
+    <summary>@Title</summary>
+    <div class="explain-body">@ChildContent</div>
+</details>
+
+@code {
+    [Parameter] public string Title { get; set; } = "How to read this";
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

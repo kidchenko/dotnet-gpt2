@@ -122,3 +122,20 @@ button.head.picked { border-color: var(--accent); color: var(--accent); }
 #blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: 0.75rem; top: 0.5rem; }
 .blazor-error-boundary { background: #b32121; padding: 1rem; color: white; }
 .blazor-error-boundary::after { content: "Something went wrong."; }
+
+/* "How to read this" fold-outs: closed by default, click to open */
+.lede { color: var(--muted); margin: -0.5rem 0 1rem; max-width: 60em; }
+.explain {
+    background: var(--panel); border: 2px solid var(--line); border-left: 6px solid var(--focus);
+    border-radius: 12px; margin: 0 0 1rem; max-width: 60em;
+}
+.explain summary { cursor: pointer; padding: 0.5rem 1rem; color: var(--focus); font-weight: 700; }
+.explain summary:focus-visible { outline: 3px solid var(--focus); }
+.explain-body { padding: 0 1.25rem 0.75rem; }
+.explain-body h3 { font-size: 1rem; margin: 0.75rem 0 0.25rem; color: var(--text); }
+.explain-body p, .explain-body li { color: var(--muted); margin: 0.25rem 0; }
+.explain-body ul, .explain-body ol { margin: 0.25rem 0; padding-left: 1.25em; }
+.explain-body strong { color: var(--text); }
+.swatch { display: inline-block; width: 1em; height: 1em; border-radius: 3px; vertical-align: -0.15em; background: var(--accent); }
+.swatch.dim { opacity: 0.15; }
+.swatch.future { background: transparent; outline: 1px dashed var(--muted); outline-offset: -1px; }
